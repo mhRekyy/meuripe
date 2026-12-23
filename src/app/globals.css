@@ -1,25 +1,71 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Token desain. Komponen memakai token ini, bukan nilai mentah. */
+@theme {
+  --color-latar: #fafaf8;
+  --color-teks: #1f1a17;
+  --color-sekunder: #6b645e;
+  --color-garis: #e4e1dc;
+  --color-garis-input: #8a837c;
+  --color-tekan: #f0eeea;
+  --color-lunas: #1e7a4b;
+  --color-error: #b93a2b;
+  /* Hanya untuk selisih yang belum diakui. */
+  --color-belum-beres: #ffc83d;
+
+  --text-kecil: 0.875rem;
+  --text-kecil--line-height: 1.4;
+  --text-isi: 1rem;
+  --text-isi--line-height: 1.5;
+  --text-judul: 1.75rem;
+  --text-judul--line-height: 1.15;
+  --text-nominal: 3.5rem;
+  --text-nominal--line-height: 1;
+
+  --spacing-sisi: 1.25rem;
+  --spacing-bagian: 3rem;
+  --spacing-tombol: 3.25rem;
+  --spacing-sentuh: 2.75rem;
+
+  --radius-tombol: 0.875rem;
+
+  --ease-keluar: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-jakarta);
+  --font-judul: var(--font-bricolage);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  color-scheme: light;
+  --durasi-tekan: 120ms;
+  --durasi-angka: 200ms;
+  --durasi-blok: 250ms;
+  --durasi-pas: 500ms;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  background: var(--color-latar);
+  color: var(--color-teks);
+  font-family: var(--font-sans), sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-teks);
+  outline-offset: 2px;
+}
+
+@utility tekan {
+  touch-action: manipulation;
+  transition: transform var(--durasi-tekan) var(--ease-keluar);
+  &:active {
+    transform: scale(0.97);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &:active {
+      transform: none;
+    }
+  }
 }
