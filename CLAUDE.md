@@ -39,6 +39,7 @@ Contoh hidup ada di `/gaya`. Token ada di `src/app/globals.css` dan `src/lib/ger
 ## Struktur
 
 - `src/lib/hitungan.ts`: semua rumus uang. Komponen tidak boleh menghitung sendiri.
+- `/isi` dan `/ringkasan` untuk pembayar. `/teman` untuk teman: hanya urusannya sendiri, tanpa selisih, total orang lain, atau kontrol pembayar. Sekarang masih pratinjau, nanti dibuka lewat link.
 - `src/lib/tagihan.ts`: data sementara dan perubahannya. `src/lib/simpanan.ts` menyimpannya di sessionStorage sampai ada database.
 
 ## Next.js

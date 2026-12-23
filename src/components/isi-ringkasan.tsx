@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { gerak } from "@/lib/gerak";
@@ -22,9 +23,13 @@ import {
 import { AngkaRupiah } from "./angka-rupiah";
 import { BilahAksi } from "./bilah-aksi";
 import { BlokSelisih } from "./blok-selisih";
+import { Ikon } from "./ikon";
 import { Kepala } from "./kepala";
 import { Panel } from "./panel";
 import { TautanTombol, Tombol } from "./tombol";
+
+/** Sama dengan breakpoint `lg`, saat isi pesanan dan ringkasan berdampingan. */
+const LAYAR_LEBAR = "(width >= 64rem)";
 
 function tulisCara(
   { cara, selisih, orang }: Ringkasan,
@@ -60,7 +65,7 @@ export function IsiRingkasan({
   function ubahPesanan(orangId: string) {
     perbarui((s) => pilihOrang(s, orangId));
     // Di desktop isi pesanan sudah terlihat di sebelah kiri.
-    if (!matchMedia("(width >= 64rem)").matches) router.push("/isi");
+    if (!matchMedia(LAYAR_LEBAR).matches) router.push("/isi");
   }
 
   return (
@@ -82,7 +87,11 @@ export function IsiRingkasan({
         </button>
       )}
 
-      <AksiUtama ringkasan={ringkasan} onSelesaikan={() => setPilih(true)} />
+      <AksiUtama
+        ringkasan={ringkasan}
+        adaTeman={adaTeman}
+        onSelesaikan={() => setPilih(true)}
+      />
 
       <ul className="mt-6 border-t border-garis" aria-label="Total per orang">
         {orang.map((o, i) => (
@@ -95,9 +104,17 @@ export function IsiRingkasan({
           />
         ))}
       </ul>
-      {!adaTeman && (
+      {adaTeman ? (
+        <Link
+          href="/teman"
+          className="tekan mt-2 flex min-h-sentuh items-center self-start pr-4 font-semibold underline underline-offset-4"
+        >
+          Ajak teman lagi
+        </Link>
+      ) : (
         <p className="py-4 text-sekunder">
-          Belum ada teman di sini. Tambah namanya di isi pesanan.
+          Belum ada teman. Ajak mereka isi sendiri, atau tambah namanya di isi
+          pesanan.
         </p>
       )}
 
@@ -124,12 +141,28 @@ export function IsiRingkasan({
 /** Satu aksi utama, tergantung apa yang masih perlu dibereskan. */
 function AksiUtama({
   ringkasan: { selisih, beres, semuaLunas },
+  adaTeman,
   onSelesaikan,
 }: {
   ringkasan: Ringkasan;
+  adaTeman: boolean;
   onSelesaikan: () => void;
 }) {
   const posisi = "order-last lg:static lg:order-none lg:mt-0 lg:pb-0";
+  if (!adaTeman) {
+    return (
+      <BilahAksi className={posisi}>
+        <TautanTombol href="/teman" className="w-full">
+          Ajak teman isi pesanan
+        </TautanTombol>
+        {!beres && selisih.tanda === "belum-diakui" && (
+          <Tombol jenis="teks" className="mt-2 w-full" onClick={onSelesaikan}>
+            Selesaikan selisih
+          </Tombol>
+        )}
+      </BilahAksi>
+    );
+  }
   if (selisih.tanda === "perlu-dicek") {
     return (
       <BilahAksi className={`${posisi} lg:hidden`}>
@@ -322,9 +355,21 @@ function Detail({
   orang: RingkasanOrang[];
 }) {
   const pemesan = orang.filter(({ pesanan }) => pesanan.length > 0);
+  // Di desktop daftar pesanan sudah terlihat di sebelah kiri. Komponen ini hanya
+  // dirender di browser, jadi matchMedia aman dipakai untuk nilai awal.
+  const [buka, setBuka] = useState(() => !matchMedia(LAYAR_LEBAR).matches);
   return (
-    <section className="mt-8 pb-8 text-kecil">
-      <h2 className="text-isi font-semibold">Detail</h2>
+    <details
+      className="group mt-6 pb-8 text-kecil"
+      open={buka}
+      onToggle={(e) => setBuka(e.currentTarget.open)}
+    >
+      <summary className="tekan flex min-h-sentuh cursor-pointer list-none items-center gap-2 self-start text-isi font-semibold [&::-webkit-details-marker]:hidden">
+        Detail
+        <span className="transition-transform duration-(--durasi-blok) ease-keluar group-open:rotate-180 motion-reduce:transition-none">
+          <Ikon nama="bawah" />
+        </span>
+      </summary>
       <dl className="mt-3 grid gap-2">
         <div className="flex justify-between gap-4">
           <dt className="text-sekunder">Total dibayar</dt>
@@ -367,7 +412,7 @@ function Detail({
           </ul>
         </motion.div>
       ))}
-    </section>
+    </details>
   );
 }
 

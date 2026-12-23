@@ -24,12 +24,16 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
+  // Ekstensi browser (misalnya pengubah kursor) bisa menambah atribut ke <html>
+  // dan <body> sebelum React aktif. suppressHydrationWarning hanya mengabaikan
+  // beda atribut di dua elemen ini; isi halaman tetap diperiksa.
   return (
     <html
       lang="id"
+      suppressHydrationWarning
       className={`${jakarta.variable} ${bricolage.variable} h-full antialiased`}
     >
-      <body className="flex min-h-dvh flex-col">
+      <body className="flex min-h-dvh flex-col" suppressHydrationWarning>
         <PerpindahanLayar>{children}</PerpindahanLayar>
       </body>
     </html>

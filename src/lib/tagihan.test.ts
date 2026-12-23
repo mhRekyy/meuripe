@@ -2,9 +2,11 @@ import { expect, test } from "vitest";
 import {
   batalkanTanda,
   buatTagihan,
+  gabungSebagaiTeman,
   konfirmasiBayar,
   namaSudahAda,
   pilihCara,
+  pilihTeman,
   ringkas,
   simpananAwal,
   tambahMenu,
@@ -140,4 +142,26 @@ test("pembayar sendirian tidak dianggap semua lunas", () => {
   s = ubahJumlah(s, andi, idMenu("Kopi hitam"), 1);
   expect(lihat(s).beres).toBe(true);
   expect(lihat(s).semuaLunas).toBe(false);
+});
+
+test("teman bergabung sendiri tanpa mengubah layar pembayar", () => {
+  const awal = buatTagihan(simpananAwal, {
+    nama: "Andi",
+    total: 87_000,
+    infoBayar: "",
+  });
+  let s = gabungSebagaiTeman(awal, "Budi");
+  expect(s.tagihan).toMatchObject({ orangAktifId: andi, temanAktifId: budi });
+
+  s = ubahJumlah(s, budi, idMenu("Mie Aceh"), 1);
+  expect(orang(s, budi).nominal).toBe(18_000);
+  expect(orang(s, andi).nominal).toBe(0);
+
+  expect(pilihTeman(s, undefined).tagihan?.temanAktifId).toBeUndefined();
+});
+
+test("tagihan baru tidak membawa pilihan nama teman yang lama", () => {
+  const lama = gabungSebagaiTeman(contohPrd(), "Eko");
+  const baru = buatTagihan(lama, { nama: "Budi", total: 1_000, infoBayar: "" });
+  expect(baru.tagihan?.temanAktifId).toBeUndefined();
 });

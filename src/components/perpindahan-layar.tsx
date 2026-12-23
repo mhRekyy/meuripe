@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { gerak } from "@/lib/gerak";
 
-const urutan = ["/", "/buat", "/isi", "/ringkasan"];
+const urutan = ["/", "/buat", "/isi", "/ringkasan", "/teman"];
 
 /** Layar masuk dari kanan saat maju dan dari kiri saat mundur. */
 export function PerpindahanLayar({ children }: { children: ReactNode }) {

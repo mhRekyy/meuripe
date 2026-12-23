@@ -4,8 +4,7 @@ import { useSimpanan } from "@/lib/simpanan";
 import { ringkas } from "@/lib/tagihan";
 import { IsiPesanan } from "./isi-pesanan";
 import { IsiRingkasan } from "./isi-ringkasan";
-import { Kepala } from "./kepala";
-import { TautanTombol } from "./tombol";
+import { TanpaTagihan } from "./tanpa-tagihan";
 
 /** HP: satu bagian per layar. Desktop: isi pesanan dan ringkasan berdampingan. */
 export function LayarTagihan({ aktif }: { aktif: "isi" | "ringkasan" }) {
@@ -14,15 +13,7 @@ export function LayarTagihan({ aktif }: { aktif: "isi" | "ringkasan" }) {
 
   const ringkasan = ringkas(simpanan);
   if (!simpanan.tagihan || !ringkasan) {
-    return (
-      <main className="mx-auto flex w-full max-w-[36rem] flex-1 flex-col px-sisi">
-        <Kepala judul="Belum ada tagihan" kembaliKe="/" />
-        <p className="mb-6 text-sekunder">
-          Mulai dari nama yang bayarin dan totalnya.
-        </p>
-        <TautanTombol href="/buat">Buat tagihan</TautanTombol>
-      </main>
-    );
+    return <TanpaTagihan />;
   }
 
   const isi = { menu: simpanan.menu, tagihan: simpanan.tagihan, ringkasan };

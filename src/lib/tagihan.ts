@@ -30,6 +30,8 @@ export type TagihanSementara = {
   orang: OrangTagihan[];
   /** Orang yang pesanannya sedang diisi. */
   orangAktifId: string;
+  /** Nama yang dipilih di layar teman. */
+  temanAktifId?: string;
   cara: CaraPenyelesaian | null;
 };
 
@@ -103,6 +105,24 @@ export function tambahOrang(simpanan: Simpanan, nama: string): Simpanan {
     const baru = orangBaru(`orang-${orang.length + 1}`, nama);
     return { orang: [...orang, baru], orangAktifId: baru.id };
   });
+}
+
+/** Teman menambah namanya sendiri, tanpa mengubah layar pembayar. */
+export function gabungSebagaiTeman(simpanan: Simpanan, nama: string): Simpanan {
+  const orangAktifId = simpanan.tagihan?.orangAktifId;
+  if (!orangAktifId) return simpanan;
+  return ubahTagihan(tambahOrang(simpanan, nama), (baru) => ({
+    orangAktifId,
+    temanAktifId: baru.orangAktifId,
+  }));
+}
+
+/** `undefined` berarti belum memilih nama. */
+export function pilihTeman(
+  simpanan: Simpanan,
+  temanAktifId: string | undefined,
+): Simpanan {
+  return ubahTagihan(simpanan, () => ({ temanAktifId }));
 }
 
 export function pilihOrang(simpanan: Simpanan, orangId: string): Simpanan {
