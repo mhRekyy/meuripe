@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
+import { Suspense } from "react";
+import { LayarMemuat } from "@/components/layar-memuat";
 import { PerpindahanLayar } from "@/components/perpindahan-layar";
 import "./globals.css";
 
@@ -34,7 +36,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${jakarta.variable} ${bricolage.variable} h-full antialiased`}
     >
       <body className="flex min-h-dvh flex-col" suppressHydrationWarning>
-        <PerpindahanLayar>{children}</PerpindahanLayar>
+        {/* Alamat tagihan baru diketahui saat halaman diminta. */}
+        <Suspense fallback={<LayarMemuat />}>
+          <PerpindahanLayar>{children}</PerpindahanLayar>
+        </Suspense>
       </body>
     </html>
   );

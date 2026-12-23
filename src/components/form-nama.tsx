@@ -1,17 +1,18 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { namaSudahAda, type TagihanSementara } from "@/lib/tagihan";
+import { namaSudahAda } from "@/lib/tagihan";
 import { KolomInput } from "./kolom-input";
 import { Tombol } from "./tombol";
 
 export function FormNama({
-  tagihan,
+  terpakai,
   label,
   tombol,
   onNama,
 }: {
-  tagihan: TagihanSementara;
+  /** Nama yang sudah ada di tagihan ini. */
+  terpakai: string[];
   label: string;
   tombol: string;
   onNama: (nama: string) => void;
@@ -22,7 +23,7 @@ export function FormNama({
   function kirim(e: FormEvent) {
     e.preventDefault();
     if (nama.trim() === "") return setError("Isi namanya dulu.");
-    if (namaSudahAda(tagihan, nama)) {
+    if (namaSudahAda(terpakai, nama)) {
       return setError(`${nama.trim()} sudah ada. Pakai nama lain.`);
     }
     onNama(nama);

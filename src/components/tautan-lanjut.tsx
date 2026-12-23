@@ -1,13 +1,19 @@
 "use client";
 
-import { useSimpanan } from "@/lib/simpanan";
+import { useTerakhir } from "@/lib/terakhir";
 import { TautanTombol } from "./tombol";
 
-/** Muncul di beranda kalau masih ada tagihan di tab ini. */
+/** Muncul di beranda kalau browser ini pernah membuka tagihan. */
 export function TautanLanjut() {
-  if (!useSimpanan()?.tagihan) return null;
+  const token = useTerakhir();
+  if (!token) return null;
   return (
-    <TautanTombol href="/ringkasan" jenis="teks" className="mt-2 w-full">
+    <TautanTombol
+      href={`/t/${token}`}
+      prefetch={false}
+      jenis="teks"
+      className="mt-2 w-full"
+    >
       Lanjutkan tagihan terakhir
     </TautanTombol>
   );

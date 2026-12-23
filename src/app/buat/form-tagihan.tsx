@@ -1,21 +1,21 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, useTransition, type FormEvent } from "react";
 import { BilahAksi } from "@/components/bilah-aksi";
 import { KolomInput, KolomRupiah } from "@/components/kolom-input";
 import { Tombol } from "@/components/tombol";
-import { perbarui, useSimpanan } from "@/lib/simpanan";
-import { buatTagihan } from "@/lib/tagihan";
+import { buat } from "./aksi";
 
 export function FormTagihan() {
   const router = useRouter();
-  const adaTagihan = Boolean(useSimpanan()?.tagihan);
   const form = useRef<HTMLFormElement>(null);
   const [nama, setNama] = useState("");
   const [total, setTotal] = useState<number | null>(null);
   const [infoBayar, setInfoBayar] = useState("");
   const [diperiksa, setDiperiksa] = useState(false);
+  const [gagal, setGagal] = useState(false);
+  const [menyimpan, mulaiSimpan] = useTransition();
 
   const namaKosong = nama.trim() === "";
   const totalKosong = !total;
@@ -28,8 +28,13 @@ export function FormTagihan() {
       form.current?.querySelector<HTMLInputElement>(`[name=${kolom}]`)?.focus();
       return;
     }
-    perbarui((s) => buatTagihan(s, { nama, total, infoBayar }));
-    router.push("/isi");
+    if (menyimpan) return;
+    setGagal(false);
+    mulaiSimpan(async () => {
+      const token = await buat({ nama, total, infoBayar }).catch(() => null);
+      if (token) router.push(`/t/${token}`);
+      else setGagal(true);
+    });
   }
 
   return (
@@ -64,15 +69,15 @@ export function FormTagihan() {
           value={infoBayar}
           onChange={({ target }) => setInfoBayar(target.value)}
         />
-        {adaTagihan && (
-          <p className="text-kecil text-sekunder">
-            Tagihan sebelumnya akan diganti dengan yang ini.
+        {gagal && (
+          <p className="text-kecil text-error" role="alert">
+            Tagihannya belum tersimpan. Cek koneksimu, lalu coba lagi.
           </p>
         )}
       </div>
       <BilahAksi className="sm:mt-6">
-        <Tombol type="submit" className="w-full">
-          Isi pesanan
+        <Tombol type="submit" className="w-full" aria-busy={menyimpan}>
+          {menyimpan ? "Menyimpan..." : "Buat tagihan"}
         </Tombol>
       </BilahAksi>
     </form>

@@ -5,7 +5,12 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { gerak } from "@/lib/gerak";
 
-const urutan = ["/", "/buat", "/isi", "/ringkasan", "/teman"];
+/** Makin besar, makin jauh dari beranda. */
+function kedalaman(jalur: string): number {
+  if (jalur === "/") return 0;
+  if (jalur.endsWith("/ringkasan")) return 3;
+  return jalur.startsWith("/t/") ? 2 : 1;
+}
 
 /** Layar masuk dari kanan saat maju dan dari kiri saat mundur. */
 export function PerpindahanLayar({ children }: { children: ReactNode }) {
@@ -14,7 +19,7 @@ export function PerpindahanLayar({ children }: { children: ReactNode }) {
   if (terakhir.jalur !== jalur) {
     setTerakhir({
       jalur,
-      arah: Math.sign(urutan.indexOf(jalur) - urutan.indexOf(terakhir.jalur)),
+      arah: Math.sign(kedalaman(jalur) - kedalaman(terakhir.jalur)),
     });
   }
 

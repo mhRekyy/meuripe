@@ -63,6 +63,7 @@ Contoh: Andi membayar Rp87.000 untuk empat orang.
 | Cek selisih | Sisa yang belum diakui atau kelebihan isi terlihat dan berubah otomatis |
 | Status bayar | Teman menandai "sudah ganti", lalu pembayar mengonfirmasi lunas |
 | Pengingat | Pembayar bisa mengirim pesan WhatsApp berisi nama dan nominal yang belum lunas |
+| Saldo tongkrongan | Utang bersih antara dua orang dari semua tagihan yang belum lunas terlihat beserta rinciannya, dan penerima uang bisa mengonfirmasi pelunasannya |
 
 Pembayar juga bisa mengisikan pesanan teman yang tidak sempat membuka link.
 

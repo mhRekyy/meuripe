@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { perbarui } from "@/lib/simpanan";
-import { tambahMenu, ubahJumlah, type ItemMenu } from "@/lib/tagihan";
+import { idBaru } from "@/lib/id-baru";
+import { useToko } from "@/lib/pakai-tagihan";
+import type { ItemMenu } from "@/lib/tagihan";
 import { BarisMenu } from "./baris-menu";
 import { Ikon } from "./ikon";
 import { KolomInput, KolomRupiah } from "./kolom-input";
@@ -22,20 +23,27 @@ export function DaftarPesanan({
   const [buka, setBuka] = useState(false);
   // Kunci baru setiap panel dibuka, supaya formulirnya mulai kosong.
   const [bukaan, setBukaan] = useState(0);
+  const { toko } = useToko();
+  const ubah = (menuId: string, beda: number) =>
+    toko.kirim({ jenis: "ubah-jumlah", orangId, menuId, beda });
 
   return (
     <>
-      <ul className="mt-6 border-t border-garis">
+      {menu.length === 0 && (
+        <p className="mt-6 border-t border-garis pt-4 text-sekunder">
+          Menunya masih kosong. Tambah item pertama, nanti yang lain tinggal
+          tap.
+        </p>
+      )}
+      <ul className={menu.length > 0 ? "mt-6 border-t border-garis" : ""}>
         {menu.map((item) => (
           <BarisMenu
             key={item.id}
             nama={item.nama}
             harga={item.harga}
             jumlah={isi[item.id] ?? 0}
-            onTambah={() => perbarui((s) => ubahJumlah(s, orangId, item.id, 1))}
-            onKurang={() =>
-              perbarui((s) => ubahJumlah(s, orangId, item.id, -1))
-            }
+            onTambah={() => ubah(item.id, 1)}
+            onKurang={() => ubah(item.id, -1)}
           />
         ))}
       </ul>
@@ -68,6 +76,7 @@ function FormItem({
   orangId: string;
   onSelesai: () => void;
 }) {
+  const { toko } = useToko();
   const [nama, setNama] = useState("");
   const [harga, setHarga] = useState<number | null>(null);
   const [diperiksa, setDiperiksa] = useState(false);
@@ -76,7 +85,7 @@ function FormItem({
   function kirim(e: FormEvent) {
     e.preventDefault();
     if (namaKosong || harga === null) return setDiperiksa(true);
-    perbarui((s) => tambahMenu(s, orangId, { nama, harga }));
+    toko.kirim({ jenis: "tambah-menu", id: idBaru(), orangId, nama, harga });
     onSelesai();
   }
 

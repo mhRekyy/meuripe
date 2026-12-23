@@ -3,14 +3,9 @@
 import { motion } from "motion/react";
 import { useState } from "react";
 import { gerak } from "@/lib/gerak";
-import { perbarui } from "@/lib/simpanan";
-import {
-  pilihOrang,
-  tambahOrang,
-  type ItemMenu,
-  type Ringkasan,
-  type TagihanSementara,
-} from "@/lib/tagihan";
+import { idBaru } from "@/lib/id-baru";
+import { useToko } from "@/lib/pakai-tagihan";
+import type { DataTagihan, Ringkasan } from "@/lib/tagihan";
 import { AngkaRupiah } from "./angka-rupiah";
 import { BilahAksi } from "./bilah-aksi";
 import { DaftarPesanan } from "./daftar-pesanan";
@@ -18,23 +13,27 @@ import { FormNama } from "./form-nama";
 import { Ikon } from "./ikon";
 import { Kepala } from "./kepala";
 import { Panel } from "./panel";
-import { TautanTombol } from "./tombol";
+import { TombolLayar } from "./tombol";
 
 const pil = "tekan min-h-sentuh max-w-full rounded-full px-4 font-medium";
 
 export function IsiPesanan({
-  menu,
   tagihan,
   ringkasan,
+  aktifId = tagihan.pembayarId,
 }: {
-  menu: ItemMenu[];
-  tagihan: TagihanSementara;
+  tagihan: DataTagihan;
   ringkasan: Ringkasan;
+  aktifId?: string;
 }) {
+  const { token, toko } = useToko();
   const [buka, setBuka] = useState(false);
   // Kunci baru setiap panel dibuka, supaya formulirnya mulai kosong.
   const [bukaan, setBukaan] = useState(0);
-  const orang = ringkasan.orang.find(({ id }) => id === tagihan.orangAktifId)!;
+  // Nama yang baru ditambah bisa ditolak server, jadi kembali ke pembayar.
+  const orang =
+    ringkasan.orang.find(({ id }) => id === aktifId) ??
+    ringkasan.orang.find(({ pembayar }) => pembayar)!;
   const isi = tagihan.orang.find(({ id }) => id === orang.id)!.isi;
   const totalPesanan = orang.nominal - orang.tambahan;
 
@@ -55,7 +54,7 @@ export function IsiPesanan({
               type="button"
               aria-pressed={id === orang.id}
               className={`${pil} truncate border ${id === orang.id ? "border-teks bg-tekan font-semibold" : "border-garis"}`}
-              onClick={() => perbarui((s) => pilihOrang(s, id))}
+              onClick={() => toko.pilihOrang(id)}
             >
               {nama}
             </button>
@@ -74,7 +73,7 @@ export function IsiPesanan({
         </button>
       </div>
 
-      <DaftarPesanan menu={menu} orangId={orang.id} isi={isi} />
+      <DaftarPesanan menu={tagihan.menu} orangId={orang.id} isi={isi} />
 
       <BilahAksi className="border-t border-garis">
         <p className="flex items-baseline justify-between gap-4">
@@ -85,19 +84,24 @@ export function IsiPesanan({
             <AngkaRupiah key={orang.id} nilai={totalPesanan} />
           </span>
         </p>
-        <TautanTombol href="/ringkasan" className="mt-3 w-full lg:hidden">
+        <TombolLayar
+          href={`/t/${token}/ringkasan`}
+          className="mt-3 w-full lg:hidden"
+        >
           Lihat ringkasan
-        </TautanTombol>
+        </TombolLayar>
       </BilahAksi>
 
       <Panel judul="Siapa lagi?" buka={buka} onTutup={() => setBuka(false)}>
         <FormNama
           key={bukaan}
-          tagihan={tagihan}
+          terpakai={tagihan.orang.map((o) => o.nama)}
           label="Nama teman"
           tombol="Tambah nama"
           onNama={(nama) => {
-            perbarui((s) => tambahOrang(s, nama));
+            const id = idBaru();
+            toko.kirim({ jenis: "tambah-orang", id, nama });
+            toko.pilihOrang(id);
             setBuka(false);
           }}
         />

@@ -15,6 +15,8 @@ Sumber kebutuhan produk: `docs/PRD.md`. Baca sebelum mengerjakan fitur.
 - `npm run lint`: periksa kode
 - `npm test`: jalankan tes sekali
 - `npm run build`: build produksi, termasuk cek tipe TypeScript
+- `npm run db:start` / `npm run db:stop`: Supabase lokal, butuh Docker Desktop
+- `npm run test:db`: tes database di Supabase lokal. Wajib kalau mengubah `supabase/` atau `src/lib/server/`
 
 ## Aturan
 
@@ -39,8 +41,18 @@ Contoh hidup ada di `/gaya`. Token ada di `src/app/globals.css` dan `src/lib/ger
 ## Struktur
 
 - `src/lib/hitungan.ts`: semua rumus uang. Komponen tidak boleh menghitung sendiri.
-- `/isi` dan `/ringkasan` untuk pembayar. `/teman` untuk teman: hanya urusannya sendiri, tanpa selisih, total orang lain, atau kontrol pembayar. Sekarang masih pratinjau, nanti dibuka lewat link.
-- `src/lib/tagihan.ts`: data sementara dan perubahannya. `src/lib/simpanan.ts` menyimpannya di sessionStorage sampai ada database.
+- `/t/<token>`: link teman. Browser yang membawa cookie kelola melihat layar pembayar, yang lain hanya melihat urusannya sendiri, tanpa selisih, total orang lain, atau kontrol pembayar.
+- `/k/<token>`: link kelola. Menyimpan token di cookie httpOnly lalu pindah ke `/t/`. Token kelola tidak boleh sampai ke JavaScript di browser.
+- `src/lib/tagihan.ts`: bentuk data, perubahan, dan penyaringan data untuk teman. `src/lib/toko-tagihan.ts`: isi tagihan di browser, tap langsung terlihat lalu dikirim berurutan.
+- `src/lib/server/`: satu-satunya jalan ke database. Semua input divalidasi di `validasi.ts`.
+- `supabase/migrations/`: skema. Migrasi yang sudah masuk `main` jangan diubah, buat yang baru.
+
+## Data dan keamanan
+
+- RLS aktif tanpa policy, dan hak `anon` dicabut. Tabel baru harus sama. Browser hanya memakai publishable key untuk sinyal Realtime yang berisi nomor versi, bukan isi data.
+- `SUPABASE_SECRET_KEY` hanya dibaca `src/lib/server/supabase.ts`.
+- Perubahan jumlah dikirim sebagai selisih (+1, -1), bukan jumlah akhir. Setiap fungsi database mengunci tongkrongan dulu.
+- `tagihan_menu` menyimpan harga saat itu. Perubahan di `menu` hanya berlaku untuk tagihan berikutnya.
 
 ## Next.js
 

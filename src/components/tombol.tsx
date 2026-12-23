@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ComponentProps } from "react";
+import { TautanLayar } from "./tautan-layar";
 
 const gaya = {
   utama: "bg-teks text-white",
@@ -20,6 +21,26 @@ export function Tombol({
 }: ComponentProps<"button"> & Jenis) {
   return (
     <button type="button" className={kelas(jenis, className)} {...props} />
+  );
+}
+
+/** Ke layar lain di tagihan yang sama. */
+export function TombolLayar({
+  className = "",
+  ...props
+}: ComponentProps<typeof TautanLayar>) {
+  return <TautanLayar className={kelas("utama", className)} {...props} />;
+}
+
+/** Ke luar aplikasi, misalnya WhatsApp. */
+export function TombolLuar({ className = "", ...props }: ComponentProps<"a">) {
+  return (
+    <a
+      target="_blank"
+      rel="noreferrer"
+      className={kelas("utama", className)}
+      {...props}
+    />
   );
 }
 

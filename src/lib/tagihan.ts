@@ -1,4 +1,5 @@
-// Data sementara satu tagihan dan perubahannya. Semua rumus ada di hitungan.ts.
+// Bentuk data satu tagihan, perubahannya, dan ringkasannya. Dipakai server dan
+// browser. Semua rumus ada di hitungan.ts.
 import {
   hitungBagianPesanan,
   hitungSelisih,
@@ -23,165 +24,125 @@ export type OrangTagihan = {
   dikonfirmasi: number;
 };
 
-export type TagihanSementara = {
+/** Seluruh isi tagihan. Hanya dikirim ke browser yang membawa akses kelola. */
+export type DataTagihan = {
   totalDibayar: number;
   infoBayar: string;
   pembayarId: string;
   orang: OrangTagihan[];
-  /** Orang yang pesanannya sedang diisi. */
-  orangAktifId: string;
-  /** Nama yang dipilih di layar teman. */
-  temanAktifId?: string;
+  menu: ItemMenu[];
   cara: CaraPenyelesaian | null;
 };
 
-export type Simpanan = { menu: ItemMenu[]; tagihan: TagihanSementara | null };
-
-const JUMLAH_MAKSIMAL = 99;
-
-export const simpananAwal: Simpanan = {
-  menu: [
-    { id: "menu-1", nama: "Kopi hitam", harga: 5_000 },
-    { id: "menu-2", nama: "Kopi sanger", harga: 12_000 },
-    { id: "menu-3", nama: "Teh tarik", harga: 10_000 },
-    { id: "menu-4", nama: "Mie Aceh", harga: 18_000 },
-    { id: "menu-5", nama: "Roti bakar", harga: 9_000 },
-  ],
-  tagihan: null,
+/** Yang boleh dilihat teman: urusannya sendiri dan daftar nama untuk dipilih. */
+export type DataTeman = {
+  pembayar: string;
+  infoBayar: string;
+  teman: { id: string; nama: string }[];
+  menu: ItemMenu[];
+  saya: (OrangTagihan & { tambahan: number }) | null;
 };
+
+/** Isi tagihan pada satu versi, sesuai hak pembacanya. */
+export type Potret = { versi: number; kanal: string } & (
+  | { peran: "pembayar"; data: DataTagihan }
+  | { peran: "teman"; data: DataTeman }
+);
+
+/** Perubahan yang dikirim browser ke server. */
+export type Perintah =
+  | { jenis: "ubah-jumlah"; orangId: string; menuId: string; beda: number }
+  | { jenis: "tambah-orang"; id: string; nama: string }
+  | {
+      jenis: "tambah-menu";
+      id: string;
+      orangId: string;
+      nama: string;
+      harga: number;
+    }
+  | { jenis: "tandai"; orangId: string; nominal: number }
+  | { jenis: "batalkan"; orangId: string }
+  | { jenis: "konfirmasi"; orangId: string; nominal: number }
+  | { jenis: "pilih-cara"; cara: CaraPenyelesaian }
+  | { jenis: "pilih-nama"; orangId: string | null }
+  | { jenis: "hapus" };
+
+export const JUMLAH_MAKSIMAL = 99;
 
 function orangBaru(id: string, nama: string): OrangTagihan {
   return { id, nama: nama.trim(), isi: {}, ditandai: 0, dikonfirmasi: 0 };
 }
 
-export function buatTagihan(
-  simpanan: Simpanan,
-  {
-    nama,
-    total,
-    infoBayar,
-  }: { nama: string; total: number; infoBayar: string },
-): Simpanan {
-  const pembayar = orangBaru("orang-1", nama);
+export function namaSudahAda(terpakai: string[], nama: string): boolean {
+  const samakan = (teks: string) =>
+    teks.trim().replace(/\s+/g, " ").toLocaleLowerCase("id");
+  return terpakai.some((n) => samakan(n) === samakan(nama));
+}
+
+function ubahIsi(orang: OrangTagihan, menuId: string, beda: number) {
+  const jumlah = (orang.isi[menuId] ?? 0) + beda;
   return {
-    ...simpanan,
-    tagihan: {
-      totalDibayar: total,
-      infoBayar: infoBayar.trim(),
-      pembayarId: pembayar.id,
-      orang: [pembayar],
-      orangAktifId: pembayar.id,
-      cara: null,
-    },
+    ...orang.isi,
+    [menuId]: Math.min(JUMLAH_MAKSIMAL, Math.max(0, jumlah)),
   };
 }
 
-function ubahTagihan(
-  simpanan: Simpanan,
-  ubah: (tagihan: TagihanSementara) => Partial<TagihanSementara>,
-): Simpanan {
-  const { tagihan } = simpanan;
-  if (!tagihan) return simpanan;
-  return { ...simpanan, tagihan: { ...tagihan, ...ubah(tagihan) } };
+function terapkanKeOrang<T extends OrangTagihan>(orang: T, p: Perintah): T {
+  if (!("orangId" in p) || p.orangId !== orang.id) return orang;
+  switch (p.jenis) {
+    case "ubah-jumlah":
+      return { ...orang, isi: ubahIsi(orang, p.menuId, p.beda) };
+    case "tambah-menu":
+      return { ...orang, isi: ubahIsi(orang, p.id, 1) };
+    case "tandai":
+      return { ...orang, ditandai: p.nominal };
+    case "batalkan":
+      return { ...orang, ditandai: 0 };
+    case "konfirmasi":
+      return {
+        ...orang,
+        ditandai: 0,
+        dikonfirmasi: orang.dikonfirmasi + p.nominal,
+      };
+    default:
+      return orang;
+  }
 }
 
-function ubahOrang(
-  simpanan: Simpanan,
-  orangId: string,
-  ubah: (orang: OrangTagihan) => Partial<OrangTagihan>,
-): Simpanan {
-  return ubahTagihan(simpanan, ({ orang }) => ({
-    orang: orang.map((o) => (o.id === orangId ? { ...o, ...ubah(o) } : o)),
-  }));
+function terapkanKeMenu(menu: ItemMenu[], p: Perintah): ItemMenu[] {
+  if (p.jenis !== "tambah-menu") return menu;
+  return [...menu, { id: p.id, nama: p.nama.trim(), harga: p.harga }];
 }
 
-export function namaSudahAda(tagihan: TagihanSementara, nama: string): boolean {
-  const samakan = (teks: string) => teks.trim().toLocaleLowerCase("id");
-  return tagihan.orang.some((o) => samakan(o.nama) === samakan(nama));
+/** Hasil sementara di layar sebelum server menjawab. */
+export function terapkan(data: DataTagihan, p: Perintah): DataTagihan {
+  const orang = data.orang.map((o) => terapkanKeOrang(o, p));
+  if (p.jenis === "tambah-orang") orang.push(orangBaru(p.id, p.nama));
+  return {
+    ...data,
+    orang,
+    menu: terapkanKeMenu(data.menu, p),
+    cara: p.jenis === "pilih-cara" ? p.cara : data.cara,
+  };
 }
 
-export function tambahOrang(simpanan: Simpanan, nama: string): Simpanan {
-  return ubahTagihan(simpanan, ({ orang }) => {
-    const baru = orangBaru(`orang-${orang.length + 1}`, nama);
-    return { orang: [...orang, baru], orangAktifId: baru.id };
-  });
-}
-
-/** Teman menambah namanya sendiri, tanpa mengubah layar pembayar. */
-export function gabungSebagaiTeman(simpanan: Simpanan, nama: string): Simpanan {
-  const orangAktifId = simpanan.tagihan?.orangAktifId;
-  if (!orangAktifId) return simpanan;
-  return ubahTagihan(tambahOrang(simpanan, nama), (baru) => ({
-    orangAktifId,
-    temanAktifId: baru.orangAktifId,
-  }));
-}
-
-/** `undefined` berarti belum memilih nama. */
-export function pilihTeman(
-  simpanan: Simpanan,
-  temanAktifId: string | undefined,
-): Simpanan {
-  return ubahTagihan(simpanan, () => ({ temanAktifId }));
-}
-
-export function pilihOrang(simpanan: Simpanan, orangId: string): Simpanan {
-  return ubahTagihan(simpanan, () => ({ orangAktifId: orangId }));
-}
-
-export function ubahJumlah(
-  simpanan: Simpanan,
-  orangId: string,
-  menuId: string,
-  beda: number,
-): Simpanan {
-  return ubahOrang(simpanan, orangId, ({ isi }) => {
-    const jumlah = (isi[menuId] ?? 0) + beda;
+export function terapkanTeman(data: DataTeman, p: Perintah): DataTeman {
+  if (p.jenis === "tambah-orang") {
+    const saya = { ...orangBaru(p.id, p.nama), tambahan: 0 };
     return {
-      isi: {
-        ...isi,
-        [menuId]: Math.min(JUMLAH_MAKSIMAL, Math.max(0, jumlah)),
-      },
+      ...data,
+      teman: [...data.teman, { id: saya.id, nama: saya.nama }],
+      saya,
     };
-  });
-}
-
-/** Item baru masuk ke menu langganan dan langsung dipesan satu. */
-export function tambahMenu(
-  simpanan: Simpanan,
-  orangId: string,
-  { nama, harga }: { nama: string; harga: number },
-): Simpanan {
-  const id = `menu-${simpanan.menu.length + 1}`;
-  const menu = [...simpanan.menu, { id, nama: nama.trim(), harga }];
-  return ubahJumlah({ ...simpanan, menu }, orangId, id, 1);
-}
-
-export function pilihCara(
-  simpanan: Simpanan,
-  cara: CaraPenyelesaian,
-): Simpanan {
-  return ubahTagihan(simpanan, () => ({ cara }));
-}
-
-export function tandaiSudahGanti(
-  simpanan: Simpanan,
-  orangId: string,
-): Simpanan {
-  const orang = ringkas(simpanan)?.orang.find(({ id }) => id === orangId);
-  if (!orang) return simpanan;
-  return ubahOrang(simpanan, orangId, () => ({ ditandai: orang.kekurangan }));
-}
-
-export function batalkanTanda(simpanan: Simpanan, orangId: string): Simpanan {
-  return ubahOrang(simpanan, orangId, () => ({ ditandai: 0 }));
-}
-
-export function konfirmasiBayar(simpanan: Simpanan, orangId: string): Simpanan {
-  return ubahOrang(simpanan, orangId, ({ ditandai, dikonfirmasi }) => ({
-    ditandai: 0,
-    dikonfirmasi: dikonfirmasi + ditandai,
-  }));
+  }
+  if (p.jenis === "pilih-nama" && p.orangId === null) {
+    return { ...data, saya: null };
+  }
+  return {
+    ...data,
+    menu: terapkanKeMenu(data.menu, p),
+    saya: data.saya && terapkanKeOrang(data.saya, p),
+  };
 }
 
 export type RingkasanOrang = RincianStatusBayar & {
@@ -214,40 +175,36 @@ function pesananOrang(menu: ItemMenu[], { isi }: OrangTagihan) {
   });
 }
 
-function keHitungan(menu: ItemMenu[], tagihan: TagihanSementara): Tagihan {
+function keHitungan(tagihan: DataTagihan): Tagihan {
   return {
     totalDibayar: tagihan.totalDibayar,
     pembayarId: tagihan.pembayarId,
     orang: tagihan.orang.map((o) => ({
       id: o.id,
-      pesanan: pesananOrang(menu, o),
+      pesanan: pesananOrang(tagihan.menu, o),
     })),
   };
 }
 
 /** Nominal tiap orang kalau selisih diselesaikan dengan cara ini. */
 export function pratinjauCara(
-  { menu, tagihan }: Simpanan,
+  tagihan: DataTagihan,
   cara: CaraPenyelesaian,
 ): Map<string, number> {
-  if (!tagihan) return new Map();
-  const data = keHitungan(menu, tagihan);
+  const data = keHitungan(tagihan);
   const hasil = selesaikanSelisih(data, cara);
   const bagian =
     hasil.status === "selesai" ? hasil.bagian : hitungBagianPesanan(data);
   return new Map(bagian.map((b) => [b.orangId, b.nominal]));
 }
 
-export function ringkas(simpanan: Simpanan): Ringkasan | null {
-  const { menu, tagihan } = simpanan;
-  if (!tagihan) return null;
-
-  const data = keHitungan(menu, tagihan);
+export function ringkas(tagihan: DataTagihan): Ringkasan {
+  const data = keHitungan(tagihan);
   const selisih = hitungSelisih(data);
   const cara = selisih.tanda === "belum-diakui" ? tagihan.cara : null;
   const bagianPesanan = hitungBagianPesanan(data);
   const nominal = cara
-    ? pratinjauCara(simpanan, cara)
+    ? pratinjauCara(tagihan, cara)
     : new Map(bagianPesanan.map((b) => [b.orangId, b.nominal]));
   const utang = new Map(
     hitungUtang(
@@ -262,7 +219,7 @@ export function ringkas(simpanan: Simpanan): Ringkasan | null {
       id: o.id,
       nama: o.nama,
       pembayar: o.id === tagihan.pembayarId,
-      pesanan: pesananOrang(menu, o),
+      pesanan: pesananOrang(tagihan.menu, o),
       nominal: tanggungan,
       tambahan: tanggungan - bagianPesanan[i].nominal,
       ...hitungStatusBayar({
@@ -284,5 +241,43 @@ export function ringkas(simpanan: Simpanan): Ringkasan | null {
       beres &&
       berstatus.length > 0 &&
       berstatus.every(({ status }) => status === "lunas"),
+  };
+}
+
+/** Menyaring tagihan untuk link teman. Data orang lain tidak ikut terkirim. */
+export function untukTeman(
+  tagihan: DataTagihan,
+  sayaId: string | undefined,
+): DataTeman {
+  const { orang } = ringkas(tagihan);
+  const teman = orang.filter((o) => !o.pembayar);
+  const saya = teman.find(({ id }) => id === sayaId);
+  const isi = tagihan.orang.find(({ id }) => id === saya?.id);
+  return {
+    pembayar: orang.find((o) => o.pembayar)!.nama,
+    infoBayar: tagihan.infoBayar,
+    teman: teman.map(({ id, nama }) => ({ id, nama })),
+    menu: tagihan.menu,
+    saya: saya && isi ? { ...isi, tambahan: saya.tambahan } : null,
+  };
+}
+
+/** Ringkasan untuk teman itu sendiri, dari data yang boleh dilihatnya. */
+export function ringkasSaya({ menu, saya }: DataTeman): RingkasanOrang | null {
+  if (!saya) return null;
+  const pesanan = pesananOrang(menu, saya);
+  const nominal = hitungTotalPesanan(pesanan) + saya.tambahan;
+  return {
+    id: saya.id,
+    nama: saya.nama,
+    pembayar: false,
+    pesanan,
+    nominal,
+    tambahan: saya.tambahan,
+    ...hitungStatusBayar({
+      utang: nominal,
+      ditandai: saya.ditandai,
+      dikonfirmasi: saya.dikonfirmasi,
+    }),
   };
 }

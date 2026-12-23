@@ -1,34 +1,61 @@
 import { expect, test } from "vitest";
 import {
-  batalkanTanda,
-  buatTagihan,
-  gabungSebagaiTeman,
-  konfirmasiBayar,
   namaSudahAda,
-  pilihCara,
-  pilihTeman,
   ringkas,
-  simpananAwal,
-  tambahMenu,
-  tambahOrang,
-  tandaiSudahGanti,
-  ubahJumlah,
-  type Simpanan,
+  ringkasSaya,
+  terapkan,
+  terapkanTeman,
+  untukTeman,
+  type DataTagihan,
+  type ItemMenu,
 } from "./tagihan";
 
 const [andi, budi, citra, dimas] = [1, 2, 3, 4].map((n) => `orang-${n}`);
 
-const idMenu = (nama: string) =>
-  simpananAwal.menu.find((item) => item.nama === nama)!.id;
+const menu: ItemMenu[] = [
+  { id: "menu-1", nama: "Kopi hitam", harga: 5_000 },
+  { id: "menu-2", nama: "Kopi sanger", harga: 12_000 },
+  { id: "menu-3", nama: "Teh tarik", harga: 10_000 },
+  { id: "menu-4", nama: "Mie Aceh", harga: 18_000 },
+  { id: "menu-5", nama: "Roti bakar", harga: 9_000 },
+];
+
+const idMenu = (nama: string) => menu.find((item) => item.nama === nama)!.id;
+
+const tagihanKosong = (totalDibayar: number): DataTagihan => ({
+  totalDibayar,
+  infoBayar: "BCA 123",
+  pembayarId: andi,
+  orang: [{ id: andi, nama: "Andi", isi: {}, ditandai: 0, dikonfirmasi: 0 }],
+  menu,
+  cara: null,
+});
+
+const tambahOrang = (s: DataTagihan, id: string, nama: string) =>
+  terapkan(s, { jenis: "tambah-orang", id, nama });
+const ubahJumlah = (s: DataTagihan, orangId: string, menuId: string, beda: number) =>
+  terapkan(s, { jenis: "ubah-jumlah", orangId, menuId, beda });
+const tambahMenu = (s: DataTagihan, orangId: string, item: Omit<ItemMenu, "id">) =>
+  terapkan(s, { jenis: "tambah-menu", id: "menu-baru", orangId, ...item });
+const pilihCara = (s: DataTagihan, cara: NonNullable<DataTagihan["cara"]>) =>
+  terapkan(s, { jenis: "pilih-cara", cara });
+const tandaiSudahGanti = (s: DataTagihan, orangId: string) =>
+  terapkan(s, { jenis: "tandai", orangId, nominal: orang(s, orangId).kekurangan });
+const batalkanTanda = (s: DataTagihan, orangId: string) =>
+  terapkan(s, { jenis: "batalkan", orangId });
+const konfirmasiBayar = (s: DataTagihan, orangId: string) =>
+  terapkan(s, {
+    jenis: "konfirmasi",
+    orangId,
+    nominal: s.orang.find(({ id }) => id === orangId)!.ditandai,
+  });
 
 /** Contoh PRD: 18.000 + 23.000 + 15.000 + 22.000 dari total 87.000. */
-function contohPrd(): Simpanan {
-  let s = buatTagihan(simpananAwal, {
-    nama: " Andi ",
-    total: 87_000,
-    infoBayar: "",
-  });
-  for (const nama of ["Budi", "Citra", "Dimas"]) s = tambahOrang(s, nama);
+function contohPrd(): DataTagihan {
+  let s = tagihanKosong(87_000);
+  s = tambahOrang(s, budi, " Budi ");
+  s = tambahOrang(s, citra, "Citra");
+  s = tambahOrang(s, dimas, "Dimas");
   const pesanan: [string, string][] = [
     [andi, "Mie Aceh"],
     [budi, "Mie Aceh"],
@@ -42,13 +69,9 @@ function contohPrd(): Simpanan {
   return s;
 }
 
-const lihat = (s: Simpanan) => ringkas(s)!;
-const orang = (s: Simpanan, id: string) =>
+const lihat = (s: DataTagihan) => ringkas(s);
+const orang = (s: DataTagihan, id: string) =>
   lihat(s).orang.find((o) => o.id === id)!;
-
-test("belum ada tagihan: tidak ada ringkasan", () => {
-  expect(ringkas(simpananAwal)).toBeNull();
-});
 
 test("contoh PRD: nominal tiap orang dan selisih 9.000", () => {
   const hasil = lihat(contohPrd());
@@ -74,21 +97,16 @@ test("jumlah item tetap di antara 0 dan 99", () => {
   expect(orang(s, budi).pesanan).toHaveLength(2);
 });
 
-test("item baru langsung dipesan dan tersimpan untuk tagihan berikutnya", () => {
-  let s = tambahMenu(contohPrd(), dimas, { nama: "Roti canai", harga: 9_000 });
+test("item baru langsung dipesan satu", () => {
+  const s = tambahMenu(contohPrd(), dimas, { nama: "Roti canai", harga: 9_000 });
   expect(orang(s, dimas).nominal).toBe(31_000);
   expect(lihat(s).selisih.tanda).toBe("cocok");
   expect(lihat(s).beres).toBe(true);
-
-  s = buatTagihan(s, { nama: "Budi", total: 50_000, infoBayar: "" });
-  expect(s.menu.at(-1)).toMatchObject({ nama: "Roti canai", harga: 9_000 });
-  expect(lihat(s).orang.map((o) => o.nama)).toEqual(["Budi"]);
 });
 
 test("nama yang sama dikenali walau beda huruf besar dan spasi", () => {
-  const { tagihan } = contohPrd();
-  expect(namaSudahAda(tagihan!, " budi ")).toBe(true);
-  expect(namaSudahAda(tagihan!, "Eko")).toBe(false);
+  expect(namaSudahAda(["Andi", "Budi Santoso"], " budi  santoso ")).toBe(true);
+  expect(namaSudahAda(["Andi", "Budi Santoso"], "Budi")).toBe(false);
 });
 
 test("selisih dibebankan ke satu orang, lalu dihitung ulang saat berubah", () => {
@@ -138,30 +156,45 @@ test("semua lunas hanya kalau selisih beres dan tiap teman lunas", () => {
 });
 
 test("pembayar sendirian tidak dianggap semua lunas", () => {
-  let s = buatTagihan(simpananAwal, { nama: "Andi", total: 5_000, infoBayar: "" });
-  s = ubahJumlah(s, andi, idMenu("Kopi hitam"), 1);
+  const s = ubahJumlah(tagihanKosong(5_000), andi, idMenu("Kopi hitam"), 1);
   expect(lihat(s).beres).toBe(true);
   expect(lihat(s).semuaLunas).toBe(false);
 });
 
-test("teman bergabung sendiri tanpa mengubah layar pembayar", () => {
-  const awal = buatTagihan(simpananAwal, {
-    nama: "Andi",
-    total: 87_000,
-    infoBayar: "",
-  });
-  let s = gabungSebagaiTeman(awal, "Budi");
-  expect(s.tagihan).toMatchObject({ orangAktifId: andi, temanAktifId: budi });
+test("teman hanya menerima urusannya sendiri", () => {
+  const penuh = pilihCara(contohPrd(), { cara: "dibebankan", orangId: budi });
+  const data = untukTeman(penuh, budi);
 
-  s = ubahJumlah(s, budi, idMenu("Mie Aceh"), 1);
-  expect(orang(s, budi).nominal).toBe(18_000);
-  expect(orang(s, andi).nominal).toBe(0);
-
-  expect(pilihTeman(s, undefined).tagihan?.temanAktifId).toBeUndefined();
+  expect(ringkasSaya(data)).toEqual(orang(penuh, budi));
+  expect(data.teman.map((t) => t.nama)).toEqual(["Budi", "Citra", "Dimas"]);
+  expect(Object.keys(data).sort()).toEqual(
+    ["infoBayar", "menu", "pembayar", "saya", "teman"].sort(),
+  );
+  expect(Object.keys(data.teman[0]).sort()).toEqual(["id", "nama"]);
+  expect(JSON.stringify(data)).not.toContain("87000");
 });
 
-test("tagihan baru tidak membawa pilihan nama teman yang lama", () => {
-  const lama = gabungSebagaiTeman(contohPrd(), "Eko");
-  const baru = buatTagihan(lama, { nama: "Budi", total: 1_000, infoBayar: "" });
-  expect(baru.tagihan?.temanAktifId).toBeUndefined();
+test("pembayar dan nama yang tidak dikenal tidak bisa dipakai teman", () => {
+  expect(untukTeman(contohPrd(), andi).saya).toBeNull();
+  expect(untukTeman(contohPrd(), "entah").saya).toBeNull();
+  expect(untukTeman(contohPrd(), undefined).saya).toBeNull();
+});
+
+test("tap teman langsung terlihat sebelum server menjawab", () => {
+  let data = untukTeman(tagihanKosong(87_000), undefined);
+  data = terapkanTeman(data, { jenis: "tambah-orang", id: budi, nama: "Budi" });
+  data = terapkanTeman(data, {
+    jenis: "ubah-jumlah",
+    orangId: budi,
+    menuId: idMenu("Mie Aceh"),
+    beda: 2,
+  });
+  expect(ringkasSaya(data)).toMatchObject({
+    nama: "Budi",
+    nominal: 36_000,
+    status: "belum-bayar",
+  });
+  data = terapkanTeman(data, { jenis: "pilih-nama", orangId: null });
+  expect(ringkasSaya(data)).toBeNull();
+  expect(data.teman).toEqual([{ id: budi, nama: "Budi" }]);
 });

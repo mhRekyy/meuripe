@@ -1,35 +1,53 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { gerak } from "@/lib/gerak";
 import type { CaraPenyelesaian } from "@/lib/hitungan";
 import { formatRupiah } from "@/lib/rupiah";
-import { perbarui } from "@/lib/simpanan";
+import { useToko } from "@/lib/pakai-tagihan";
 import {
-  batalkanTanda,
-  konfirmasiBayar,
-  pilihCara,
-  pilihOrang,
   pratinjauCara,
-  tandaiSudahGanti,
+  type DataTagihan,
   type Ringkasan,
   type RingkasanOrang,
-  type Simpanan,
-  type TagihanSementara,
 } from "@/lib/tagihan";
+import { linkWhatsApp, pesanAjakan } from "@/lib/whatsapp";
 import { AngkaRupiah } from "./angka-rupiah";
 import { BilahAksi } from "./bilah-aksi";
 import { BlokSelisih } from "./blok-selisih";
 import { Ikon } from "./ikon";
 import { Kepala } from "./kepala";
 import { Panel } from "./panel";
-import { TautanTombol, Tombol } from "./tombol";
+import { pindahLayar } from "./tautan-layar";
+import { TautanTombol, Tombol, TombolLayar, TombolLuar } from "./tombol";
 
 /** Sama dengan breakpoint `lg`, saat isi pesanan dan ringkasan berdampingan. */
 const LAYAR_LEBAR = "(width >= 64rem)";
+
+const tautanTeks =
+  "tekan flex min-h-sentuh items-center self-start pr-4 font-semibold underline underline-offset-4";
+
+/** Asal alamat hanya diketahui di browser. */
+function useAsal(): string {
+  return useSyncExternalStore(
+    () => () => {},
+    () => location.origin,
+    () => "",
+  );
+}
+
+function useLayarLebar(): boolean {
+  return useSyncExternalStore(
+    (beriTahu) => {
+      const media = matchMedia(LAYAR_LEBAR);
+      media.addEventListener("change", beriTahu);
+      return () => media.removeEventListener("change", beriTahu);
+    },
+    () => matchMedia(LAYAR_LEBAR).matches,
+    () => true,
+  );
+}
 
 function tulisCara(
   { cara, selisih, orang }: Ringkasan,
@@ -51,26 +69,33 @@ function tulisCara(
 export function IsiRingkasan({
   tagihan,
   ringkasan,
-  simpanan,
 }: {
-  tagihan: TagihanSementara;
+  tagihan: DataTagihan;
   ringkasan: Ringkasan;
-  simpanan: Simpanan;
 }) {
-  const router = useRouter();
+  const { token, toko } = useToko();
   const [pilih, setPilih] = useState(false);
+  const pembayar = ringkasan.orang.find((o) => o.pembayar)!;
+  const ajakan = linkWhatsApp(
+    pesanAjakan(pembayar.nama, `${useAsal()}/t/${token}`),
+  );
   const { selisih, orang, cara, semuaLunas } = ringkasan;
   const adaTeman = orang.length > 1;
 
   function ubahPesanan(orangId: string) {
-    perbarui((s) => pilihOrang(s, orangId));
+    toko.pilihOrang(orangId);
     // Di desktop isi pesanan sudah terlihat di sebelah kiri.
-    if (!matchMedia(LAYAR_LEBAR).matches) router.push("/isi");
+    if (!matchMedia(LAYAR_LEBAR).matches) pindahLayar(`/t/${token}`);
   }
 
   return (
     <>
-      <Kepala judul="Ringkasan" kembaliKe="/isi" className="lg:hidden" />
+      <Kepala
+        judul="Ringkasan"
+        kembaliKe={`/t/${token}`}
+        satuTagihan
+        className="lg:hidden"
+      />
       <BlokSelisih
         selisih={selisih}
         totalDibayar={tagihan.totalDibayar}
@@ -90,6 +115,7 @@ export function IsiRingkasan({
       <AksiUtama
         ringkasan={ringkasan}
         adaTeman={adaTeman}
+        ajakan={ajakan}
         onSelesaikan={() => setPilih(true)}
       />
 
@@ -100,17 +126,20 @@ export function IsiRingkasan({
             orang={o}
             urutan={i}
             semuaLunas={semuaLunas}
+            ditandai={tagihan.orang[i].ditandai}
             onUbah={() => ubahPesanan(o.id)}
           />
         ))}
       </ul>
       {adaTeman ? (
-        <Link
-          href="/teman"
-          className="tekan mt-2 flex min-h-sentuh items-center self-start pr-4 font-semibold underline underline-offset-4"
+        <a
+          href={ajakan}
+          target="_blank"
+          rel="noreferrer"
+          className={`${tautanTeks} mt-2`}
         >
           Ajak teman lagi
-        </Link>
+        </a>
       ) : (
         <p className="py-4 text-sekunder">
           Belum ada teman. Ajak mereka isi sendiri, atau tambah namanya di isi
@@ -119,6 +148,7 @@ export function IsiRingkasan({
       )}
 
       <Detail tagihan={tagihan} orang={orang} />
+      <KelolaTagihan />
 
       <Panel
         judul={`${formatRupiah(selisih.nominal)} mau diapain?`}
@@ -126,10 +156,10 @@ export function IsiRingkasan({
         onTutup={() => setPilih(false)}
       >
         <PilihanCara
-          simpanan={simpanan}
+          tagihan={tagihan}
           orang={orang}
           onPilih={(baru) => {
-            perbarui((s) => pilihCara(s, baru));
+            toko.kirim({ jenis: "pilih-cara", cara: baru });
             setPilih(false);
           }}
         />
@@ -142,19 +172,22 @@ export function IsiRingkasan({
 function AksiUtama({
   ringkasan: { selisih, beres, semuaLunas },
   adaTeman,
+  ajakan,
   onSelesaikan,
 }: {
   ringkasan: Ringkasan;
   adaTeman: boolean;
+  ajakan: string;
   onSelesaikan: () => void;
 }) {
+  const { token } = useToko();
   const posisi = "order-last lg:static lg:order-none lg:mt-0 lg:pb-0";
   if (!adaTeman) {
     return (
       <BilahAksi className={posisi}>
-        <TautanTombol href="/teman" className="w-full">
+        <TombolLuar href={ajakan} className="w-full">
           Ajak teman isi pesanan
-        </TautanTombol>
+        </TombolLuar>
         {!beres && selisih.tanda === "belum-diakui" && (
           <Tombol jenis="teks" className="mt-2 w-full" onClick={onSelesaikan}>
             Selesaikan selisih
@@ -166,9 +199,9 @@ function AksiUtama({
   if (selisih.tanda === "perlu-dicek") {
     return (
       <BilahAksi className={`${posisi} lg:hidden`}>
-        <TautanTombol href="/isi" className="w-full">
+        <TombolLayar href={`/t/${token}`} className="w-full">
           Cek pesanan
-        </TautanTombol>
+        </TombolLayar>
       </BilahAksi>
     );
   }
@@ -253,14 +286,18 @@ function BarisOrang({
   orang,
   urutan,
   semuaLunas,
+  ditandai,
   onUbah,
 }: {
   orang: RingkasanOrang;
   urutan: number;
   semuaLunas: boolean;
+  /** Nominal yang ditandai sudah diganti, itu yang dikonfirmasi. */
+  ditandai: number;
   onUbah: () => void;
 }) {
   const { id, nama, nominal, tambahan, status, pembayar } = orang;
+  const { toko } = useToko();
   return (
     <motion.li layout="position" transition={gerak.masuk} className="border-b border-garis py-3">
       <div className="flex items-start justify-between gap-4">
@@ -301,7 +338,13 @@ function BarisOrang({
           <AksiKecil
             label="Sudah ganti"
             untuk={nama}
-            onClick={() => perbarui((s) => tandaiSudahGanti(s, id))}
+            onClick={() =>
+              toko.kirim({
+                jenis: "tandai",
+                orangId: id,
+                nominal: orang.kekurangan,
+              })
+            }
           />
         )}
         {status === "menunggu-konfirmasi" && (
@@ -310,12 +353,18 @@ function BarisOrang({
               polos
               label="Batalkan"
               untuk={nama}
-              onClick={() => perbarui((s) => batalkanTanda(s, id))}
+              onClick={() => toko.kirim({ jenis: "batalkan", orangId: id })}
             />
             <AksiKecil
               label="Konfirmasi"
               untuk={nama}
-              onClick={() => perbarui((s) => konfirmasiBayar(s, id))}
+              onClick={() =>
+                toko.kirim({
+                  jenis: "konfirmasi",
+                  orangId: id,
+                  nominal: ditandai,
+                })
+              }
             />
           </div>
         )}
@@ -351,18 +400,21 @@ function Detail({
   tagihan,
   orang,
 }: {
-  tagihan: TagihanSementara;
+  tagihan: DataTagihan;
   orang: RingkasanOrang[];
 }) {
   const pemesan = orang.filter(({ pesanan }) => pesanan.length > 0);
-  // Di desktop daftar pesanan sudah terlihat di sebelah kiri. Komponen ini hanya
-  // dirender di browser, jadi matchMedia aman dipakai untuk nilai awal.
-  const [buka, setBuka] = useState(() => !matchMedia(LAYAR_LEBAR).matches);
+  // Di desktop daftar pesanan sudah terlihat di sebelah kiri, jadi tertutup dulu.
+  const lebar = useLayarLebar();
+  const [pilihan, setPilihan] = useState<boolean>();
+  const buka = pilihan ?? !lebar;
   return (
     <details
-      className="group mt-6 pb-8 text-kecil"
+      className="group mt-6 pb-4 text-kecil"
       open={buka}
-      onToggle={(e) => setBuka(e.currentTarget.open)}
+      onToggle={(e) => {
+        if (e.currentTarget.open !== buka) setPilihan(e.currentTarget.open);
+      }}
     >
       <summary className="tekan flex min-h-sentuh cursor-pointer list-none items-center gap-2 self-start text-isi font-semibold [&::-webkit-details-marker]:hidden">
         Detail
@@ -416,19 +468,70 @@ function Detail({
   );
 }
 
+/** Hal yang jarang dipakai: menyimpan akses kelola dan menghapus tagihan. */
+function KelolaTagihan() {
+  const { token, toko } = useToko();
+  const [hapus, setHapus] = useState(false);
+  return (
+    <section
+      aria-label="Kelola tagihan"
+      className="mt-2 border-t border-garis pt-4 pb-8"
+    >
+      <p className="text-kecil text-sekunder">
+        Yang bisa mengonfirmasi lunas hanya browser ini. Simpan link kelolanya
+        supaya tidak hilang.
+      </p>
+      <a
+        href={`/t/${token}/simpan-kelola`}
+        target="_blank"
+        rel="noreferrer"
+        className={tautanTeks}
+      >
+        Kirim link kelola ke WhatsApp sendiri
+      </a>
+      <button
+        type="button"
+        className={`${tautanTeks} text-error`}
+        onClick={() => setHapus(true)}
+      >
+        Hapus tagihan
+      </button>
+      <Panel
+        judul="Hapus tagihan ini?"
+        buka={hapus}
+        onTutup={() => setHapus(false)}
+      >
+        <p className="mb-6 text-sekunder">
+          Semua pesanan dan status bayarnya ikut hilang untuk semua orang, dan
+          tidak bisa dikembalikan.
+        </p>
+        <Tombol
+          className="w-full"
+          onClick={() => {
+            setHapus(false);
+            toko.kirim({ jenis: "hapus" });
+          }}
+        >
+          Hapus tagihan
+        </Tombol>
+      </Panel>
+    </section>
+  );
+}
+
 function PilihanCara({
-  simpanan,
+  tagihan,
   orang,
   onPilih,
 }: {
-  simpanan: Simpanan;
+  tagihan: DataTagihan;
   orang: RingkasanOrang[];
   onPilih: (cara: CaraPenyelesaian) => void;
 }) {
   const pembayar = orang.find((o) => o.pembayar)!;
   const teman = orang.filter((o) => !o.pembayar);
   const jadi = (cara: CaraPenyelesaian, orangId: string) =>
-    formatRupiah(pratinjauCara(simpanan, cara).get(orangId) ?? 0);
+    formatRupiah(pratinjauCara(tagihan, cara).get(orangId) ?? 0);
 
   return (
     <div className="grid gap-3">

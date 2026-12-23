@@ -1,84 +1,52 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatRupiah } from "@/lib/rupiah";
-import { perbarui, useSimpanan } from "@/lib/simpanan";
+import { idBaru } from "@/lib/id-baru";
+import { useToko } from "@/lib/pakai-tagihan";
 import {
-  batalkanTanda,
-  gabungSebagaiTeman,
-  pilihTeman,
-  ringkas,
-  tandaiSudahGanti,
+  ringkasSaya,
+  type DataTeman,
   type RingkasanOrang,
-  type TagihanSementara,
 } from "@/lib/tagihan";
 import { AngkaRupiah } from "./angka-rupiah";
 import { BilahAksi } from "./bilah-aksi";
 import { DaftarPesanan } from "./daftar-pesanan";
 import { FormNama } from "./form-nama";
 import { Ikon } from "./ikon";
-import { TanpaTagihan } from "./tanpa-tagihan";
 import { Tombol } from "./tombol";
 
 /**
- * Layar yang nanti dibuka teman lewat link. Hanya berisi urusan teman itu
+ * Layar yang dibuka teman lewat link. Hanya berisi urusan teman itu
  * sendiri: tidak ada selisih, total orang lain, atau kontrol pembayar.
  */
-export function LayarTeman() {
-  const simpanan = useSimpanan();
-  if (!simpanan) return null;
-  const ringkasan = ringkas(simpanan);
-  const { tagihan, menu } = simpanan;
-  if (!tagihan || !ringkasan) return <TanpaTagihan />;
-
-  const pembayar = ringkasan.orang.find((o) => o.pembayar)!;
-  const teman = ringkasan.orang.filter((o) => !o.pembayar);
-  const saya = teman.find(({ id }) => id === tagihan.temanAktifId);
-
+export function LayarTeman({ data }: { data: DataTeman }) {
+  const saya = ringkasSaya(data);
   return (
     <main className="mx-auto flex w-full max-w-[36rem] flex-1 flex-col px-sisi">
-      {/* Hanya untuk pratinjau, sampai link per tagihan tersedia. */}
-      <div className="flex items-center justify-between gap-4 border-b border-garis py-2 text-kecil">
-        <p className="text-sekunder">Pratinjau layar teman</p>
-        <Link
-          href="/ringkasan"
-          className="tekan flex min-h-sentuh items-center font-semibold underline underline-offset-4"
-        >
-          Tutup pratinjau
-        </Link>
-      </div>
-
-      {saya ? (
+      {saya && data.saya ? (
         <PesananSaya
           key={saya.id}
           saya={saya}
-          pembayar={pembayar.nama}
-          infoBayar={tagihan.infoBayar}
+          pembayar={data.pembayar}
+          infoBayar={data.infoBayar}
           daftar={
             <DaftarPesanan
-              menu={menu}
+              menu={data.menu}
               orangId={saya.id}
-              isi={tagihan.orang.find(({ id }) => id === saya.id)!.isi}
+              isi={data.saya.isi}
             />
           }
         />
       ) : (
-        <PilihNama tagihan={tagihan} teman={teman} pembayar={pembayar.nama} />
+        <PilihNama data={data} />
       )}
     </main>
   );
 }
 
-function PilihNama({
-  tagihan,
-  teman,
-  pembayar,
-}: {
-  tagihan: TagihanSementara;
-  teman: RingkasanOrang[];
-  pembayar: string;
-}) {
+function PilihNama({ data: { pembayar, teman } }: { data: DataTeman }) {
+  const { toko } = useToko();
   return (
     <div className="pt-8 pb-sisi">
       <h1 className="font-judul text-judul font-bold">Kamu siapa?</h1>
@@ -92,7 +60,7 @@ function PilihNama({
               <button
                 type="button"
                 className="tekan min-h-tombol w-full rounded-tombol border border-garis-input px-4 py-3 text-left font-semibold wrap-anywhere"
-                onClick={() => perbarui((s) => pilihTeman(s, id))}
+                onClick={() => toko.kirim({ jenis: "pilih-nama", orangId: id })}
               >
                 {nama}
               </button>
@@ -101,10 +69,12 @@ function PilihNama({
         </ul>
       )}
       <FormNama
-        tagihan={tagihan}
+        terpakai={[pembayar, ...teman.map((t) => t.nama)]}
         label={teman.length > 0 ? "Namamu belum ada?" : "Namamu"}
         tombol="Isi pesanan"
-        onNama={(nama) => perbarui((s) => gabungSebagaiTeman(s, nama))}
+        onNama={(nama) =>
+          toko.kirim({ jenis: "tambah-orang", id: idBaru(), nama })
+        }
       />
     </div>
   );
@@ -121,6 +91,7 @@ function PesananSaya({
   infoBayar: string;
   daftar: ReactNode;
 }) {
+  const { toko } = useToko();
   return (
     <>
       <header className="pt-8 pb-2">
@@ -130,7 +101,7 @@ function PesananSaya({
         <button
           type="button"
           className="tekan mt-1 min-h-sentuh text-kecil font-semibold underline underline-offset-4"
-          onClick={() => perbarui((s) => pilihTeman(s, undefined))}
+          onClick={() => toko.kirim({ jenis: "pilih-nama", orangId: null })}
         >
           Ganti nama
         </button>
@@ -172,6 +143,7 @@ function AksiSaya({
   saya: RingkasanOrang;
   pembayar: string;
 }) {
+  const { toko } = useToko();
   const kotak = "mt-3 flex min-h-tombol items-center";
   switch (status) {
     case null:
@@ -191,7 +163,9 @@ function AksiSaya({
           )}
           <Tombol
             className="mt-3 w-full"
-            onClick={() => perbarui((s) => tandaiSudahGanti(s, id))}
+            onClick={() =>
+              toko.kirim({ jenis: "tandai", orangId: id, nominal: kekurangan })
+            }
           >
             Tandai sudah ganti
           </Tombol>
@@ -206,7 +180,7 @@ function AksiSaya({
           <button
             type="button"
             className="tekan min-h-sentuh shrink-0 font-semibold underline underline-offset-4"
-            onClick={() => perbarui((s) => batalkanTanda(s, id))}
+            onClick={() => toko.kirim({ jenis: "batalkan", orangId: id })}
           >
             Batalkan
           </button>
