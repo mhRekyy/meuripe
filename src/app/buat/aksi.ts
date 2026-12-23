@@ -11,9 +11,11 @@ import { tambahTagihan } from "@/lib/server/tongkrongan-db";
 import { skemaTagihanBaru } from "@/lib/server/validasi";
 import type { TongkronganTerakhir } from "@/lib/terakhir";
 
+export type GalatBuat = "perlu-bukti" | "terlalu-banyak" | "gagal";
+
 export type HasilBuat =
   | { token: string; tongkrongan?: TongkronganTerakhir }
-  | { galat: "perlu-bukti" | "gagal" };
+  | { galat: GalatBuat };
 
 /** Tanpa token tongkrongan, tagihannya membuka tongkrongan baru. */
 export async function buat(
@@ -43,6 +45,9 @@ export async function buat(
   } catch (e) {
     if (e instanceof GalatTagihan && e.kode === "tidak-boleh") {
       return { galat: "perlu-bukti" };
+    }
+    if (e instanceof GalatTagihan && e.kode === "terlalu-banyak") {
+      return { galat: "terlalu-banyak" };
     }
     console.error(e);
     return { galat: "gagal" };

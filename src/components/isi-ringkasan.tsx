@@ -23,7 +23,7 @@ import { Ikon } from "./ikon";
 import { Kepala } from "./kepala";
 import { Panel } from "./panel";
 import { PanelPesan } from "./panel-pesan";
-import { PanelSimpanKelola } from "./simpan-kelola";
+import { IngatkanSimpan, PanelSimpanKelola } from "./simpan-kelola";
 import { pindahLayar } from "./tautan-layar";
 import { tautanTeks, Tombol, TombolLayar, TombolLuar } from "./tombol";
 
@@ -104,6 +104,8 @@ export function IsiRingkasan({
           Ubah cara bagi selisih
         </button>
       )}
+
+      <IngatkanSimpan orangId={tagihan.pembayarId} />
 
       <AksiUtama
         ringkasan={ringkasan}

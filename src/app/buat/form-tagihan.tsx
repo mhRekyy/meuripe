@@ -6,7 +6,7 @@ import { BilahAksi } from "@/components/bilah-aksi";
 import { KolomInput, KolomRupiah } from "@/components/kolom-input";
 import { Tombol } from "@/components/tombol";
 import { ingatTongkrongan } from "@/lib/terakhir";
-import { buat } from "./aksi";
+import { buat, type GalatBuat } from "./aksi";
 
 export function FormTagihan({
   tongkrongan,
@@ -25,7 +25,7 @@ export function FormTagihan({
   const [total, setTotal] = useState<number | null>(null);
   const [infoBayar, setInfoBayar] = useState("");
   const [diperiksa, setDiperiksa] = useState(false);
-  const [galat, setGalat] = useState<"perlu-bukti" | "gagal">();
+  const [galat, setGalat] = useState<GalatBuat>();
   const [menyimpan, mulaiSimpan] = useTransition();
 
   const namaKosong = nama.trim() === "";
@@ -103,7 +103,9 @@ export function FormTagihan({
           <p className="text-kecil text-error" role="alert">
             {galat === "perlu-bukti"
               ? `${nama.trim()} sudah pernah bayarin. Aktifkan link kelola miliknya di browser ini dulu, lalu coba lagi.`
-              : "Tagihannya belum tersimpan. Cek koneksimu, lalu coba lagi."}
+              : galat === "terlalu-banyak"
+                ? "Tongkrongan ini sudah penuh untuk hari ini. Coba lagi besok."
+                : "Tagihannya belum tersimpan. Cek koneksimu, lalu coba lagi."}
           </p>
         )}
       </div>

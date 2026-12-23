@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { ambilKelola } from "./kelola-dari-link";
+import { ambilKelola, salinKelola } from "./kelola-dari-link";
 
 const kelola = `kelola_${"r".repeat(32)}`;
 
@@ -16,4 +16,13 @@ test("isi yang salah ditolak, tetapi tetap dihapus dari alamat", () => {
   expect(replaceState).toHaveBeenCalledOnce();
   expect(ambilKelola({ hash: "", pathname: "/kelola" }, { replaceState })).toBeNull();
   expect(replaceState).toHaveBeenCalledOnce();
+});
+
+test("salin link: hasilnya bisa dibuka lagi, dan kegagalan dilaporkan", async () => {
+  const writeText = vi.fn(async () => {});
+  expect(await salinKelola("https://meuripe.test", kelola, { writeText })).toBe(true);
+  expect(writeText).toHaveBeenCalledWith(`https://meuripe.test/kelola#${kelola}`);
+  const ditolak = { writeText: () => Promise.reject(new Error("ditolak")) };
+  expect(await salinKelola("https://meuripe.test", kelola, ditolak)).toBe(false);
+  expect(await salinKelola("https://meuripe.test", kelola, undefined)).toBe(false);
 });

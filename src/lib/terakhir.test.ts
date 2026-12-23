@@ -3,6 +3,8 @@ import {
   bacaTongkrongan,
   ingatTongkrongan,
   periksaTongkrongan,
+  sudahTersimpan,
+  tandaiTersimpan,
 } from "./terakhir";
 
 const token = "g".repeat(32);
@@ -57,4 +59,17 @@ test("token kelola dan isi rusak tidak pernah diingat", () => {
   for (const rusak of [null, "", "{", "[]", '{"token":"x","nama":"y"}']) {
     expect(bacaTongkrongan(rusak)).toBeNull();
   }
+});
+
+test("tanda link kelola tersimpan berlaku per orang dan bisa dicabut", () => {
+  const cek = (id: string) =>
+    sudahTersimpan(isi.get("meuripe:kelola-tersimpan") ?? null, id);
+  expect(cek("andi")).toBe(false);
+  tandaiTersimpan("andi", true);
+  tandaiTersimpan("andi", true);
+  tandaiTersimpan("budi", true);
+  expect(isi.get("meuripe:kelola-tersimpan")).toBe("andi budi");
+  // Link diganti: yang tersimpan sudah mati, jadi perlu diingatkan lagi.
+  tandaiTersimpan("andi", false);
+  expect([cek("andi"), cek("budi")]).toEqual([false, true]);
 });

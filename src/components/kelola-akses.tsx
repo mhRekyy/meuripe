@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ingatTongkrongan } from "@/lib/terakhir";
+import { ingatTongkrongan, tandaiTersimpan } from "@/lib/terakhir";
 import type { DataTongkrongan } from "@/lib/tongkrongan";
 import { Panel } from "./panel";
 import { PanelSimpanKelola } from "./simpan-kelola";
@@ -48,6 +48,7 @@ export function KelolaAkses({
       const { token: baru } = await respons.json();
       setGanti(undefined);
       if (isi.jenis === "kelola") {
+        tandaiTersimpan(isi.orang, false);
         setSimpan({ orang: isi.orang, baru: true });
       } else {
         ingatTongkrongan({ token: baru, nama: data.nama });
@@ -118,8 +119,8 @@ export function KelolaAkses({
         <ul className="mb-6 grid list-disc gap-2 pl-5">
           {ganti?.jenis === "kelola" ? (
             <>
-              <li>Link kelola yang lama langsung mati di semua HP lain.</li>
-              <li>HP ini tetap bisa mengelola tagihanmu.</li>
+              <li>Link kelola yang lama langsung mati di semua HP dan browser lain.</li>
+              <li>Browser ini tetap bisa mengelola tagihanmu.</li>
               <li>Simpan link yang baru setelah ini, karena yang lama tidak bisa dipakai lagi.</li>
             </>
           ) : (

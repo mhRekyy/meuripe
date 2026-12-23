@@ -74,6 +74,8 @@ Pembayar juga bisa mengisikan pesanan teman yang tidak sempat membuka link.
 
 Tanpa login tidak ada pemulihan akses. Kalau link kelola hilang dan tidak ada lagi browser yang menyimpannya, tagihan orang itu tetap bisa dilihat, tetapi tidak bisa lagi dikonfirmasi, dihapus, atau ditambah atas namanya. Batas ini diterima untuk versi 1.
 
+Akses pembayar berlaku per browser dan per alamat situs. Link yang terbuka di dalam WhatsApp bisa memakai browser yang berbeda, jadi pembayar perlu mengaktifkan link kelolanya di browser yang biasa dipakai. Mengganti alamat situs memutus semua akses yang tersimpan.
+
 ## Ditunda dari versi 1
 
 Scan struk, QRIS otomatis, akun dan login, pajak/servis/diskon, satu item dibagi beberapa orang, dan mencatat pesanan sambil nongkrong.
@@ -103,6 +105,8 @@ Selisih = total dibayar - jumlah semua pesanan yang diisi
 | Orang lain membuka link | Link sulit ditebak, nomor rekening opsional, tagihan bisa dihapus |
 | Link kelola bocor | Pemiliknya mengganti link, dan link lama langsung mati di semua HP lain |
 | Link tongkrongan bocor | Siapa pun yang pernah bayarin bisa menggantinya. Semua link teman ikut mati dan perlu dibagikan ulang |
+| Link teman atau tongkrongan tercatat di log hosting | Diterima untuk versi 1. Hanya pemilik proyek yang boleh membuka log, dan link bisa diganti. Link kelola tidak ikut tercatat |
+| Orang luar menghabiskan jatah sambungan langsung | Diterima untuk versi 1. Isi tagihan tidak ikut terkirim, dan layar tetap mengecek perubahan tiap 30 detik |
 | Teman salah pilih nama | Perubahan tercatat dan pembayar bisa memperbaiki |
 
 ## Teknologi

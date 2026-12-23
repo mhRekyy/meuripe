@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { BlokSelisih } from "@/components/blok-selisih";
 import { Ikon } from "@/components/ikon";
@@ -29,6 +30,8 @@ function Bagian({ judul, children }: { judul: string; children: ReactNode }) {
 }
 
 export default function Gaya() {
+  // Hanya contoh untuk pengembangan, tidak ikut dipasang online.
+  if (process.env.NODE_ENV === "production") notFound();
   return (
     <main className="mx-auto w-full max-w-[60rem] px-sisi py-bagian">
       <h1 className="font-judul text-nominal font-bold tracking-tight">

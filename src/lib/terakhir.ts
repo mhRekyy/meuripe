@@ -5,6 +5,8 @@ import { useMemo, useSyncExternalStore } from "react";
 
 const KUNCI_TAGIHAN = "meuripe:terakhir";
 const KUNCI_TONGKRONGAN = "meuripe:tongkrongan";
+// Hanya id orang yang linknya sudah disimpan, bukan link atau tokennya.
+const KUNCI_TERSIMPAN = "meuripe:kelola-tersimpan";
 
 export type TongkronganTerakhir = { token: string; nama: string };
 
@@ -49,6 +51,27 @@ export function lupakanTongkrongan(token: string): void {
   if (bacaTongkrongan(ambil(KUNCI_TONGKRONGAN))?.token === token) {
     simpan(KUNCI_TONGKRONGAN, null);
   }
+}
+
+export function sudahTersimpan(teks: string | null, orangId: string): boolean {
+  return (teks ?? "").split(" ").includes(orangId);
+}
+
+/** Dipakai untuk berhenti mengingatkan pembayar menyimpan link kelolanya. */
+export function tandaiTersimpan(orangId: string, tersimpan: boolean): void {
+  const lain = (ambil(KUNCI_TERSIMPAN) ?? "")
+    .split(" ")
+    .filter((id) => id && id !== orangId);
+  simpan(KUNCI_TERSIMPAN, [...lain, ...(tersimpan ? [orangId] : [])].join(" "));
+}
+
+/** Di server dianggap sudah, supaya pengingatnya tidak sempat berkedip. */
+export function useSudahTersimpan(orangId: string): boolean {
+  return useSyncExternalStore(
+    dengarkan,
+    () => sudahTersimpan(ambil(KUNCI_TERSIMPAN), orangId),
+    () => true,
+  );
 }
 
 export function bacaTongkrongan(teks: string | null): TongkronganTerakhir | null {

@@ -28,7 +28,7 @@ Sumber kebutuhan produk: `docs/PRD.md`. Baca sebelum mengerjakan fitur.
 
 ## Desain
 
-Contoh hidup ada di `/gaya`. Token ada di `src/app/globals.css` dan `src/lib/gerak.ts`; jangan tulis nilai mentah di komponen.
+Contoh hidup ada di `/gaya` (hanya saat `npm run dev`). Token ada di `src/app/globals.css` dan `src/lib/gerak.ts`; jangan tulis nilai mentah di komponen.
 
 - Konsep: netral dan tenang. Kuning berarti "belum beres", hanya untuk selisih yang belum diakui, dan hilang saat selisih beres.
 - Font: Bricolage Grotesque untuk nama produk, judul, dan nominal besar. Plus Jakarta Sans untuk sisanya. Nominal memakai `tabular-nums`.
@@ -42,7 +42,7 @@ Contoh hidup ada di `/gaya`. Token ada di `src/app/globals.css` dan `src/lib/ger
 
 - `src/lib/hitungan.ts`: semua rumus uang. Komponen tidak boleh menghitung sendiri.
 - `/t/<token>`: link teman. Browser yang membawa cookie kelola melihat layar pembayar, yang lain hanya melihat urusannya sendiri, tanpa selisih, total orang lain, atau kontrol pembayar.
-- `/kelola#<token>`: link kelola, satu per pembayar per tongkrongan. Membukanya tidak memberi akses sebelum "Aktifkan di HP ini" ditekan, lalu token masuk ke cookie httpOnly. Token ada setelah `#` supaya tidak sampai ke server, log, referrer, atau pratinjau. Hanya halaman ini yang JavaScript-nya boleh memegang token, di memori saja; jangan pasang analytics di sini.
+- `/kelola#<token>`: link kelola, satu per pembayar per tongkrongan. Membukanya tidak memberi akses sebelum "Aktifkan di browser ini" ditekan, lalu token masuk ke cookie httpOnly. Token ada setelah `#` supaya tidak sampai ke server, log, referrer, atau pratinjau. Hanya halaman ini yang JavaScript-nya boleh memegang token, di memori saja, dan menyalinnya hanya saat pengguna menekan "Salin link"; jangan pasang analytics di sini.
 - `/g/<token>`: link tongkrongan. Semua tagihan, saldo antar dua orang, dan tagihan berikutnya. Link teman tidak boleh membocorkannya.
 - `src/lib/tongkrongan.ts`: menyusun saldo, rincian, dan isi pengingat dari semua tagihan.
 - `src/lib/whatsapp.ts`: semua pesan untuk orang lain. Hanya menerima link teman atau tongkrongan dan membuat URL-nya sendiri. Satu-satunya pesan berisi link kelola ada di `src/lib/server/pesan-kelola.ts`, untuk disimpan pemiliknya.
@@ -58,6 +58,10 @@ Contoh hidup ada di `/gaya`. Token ada di `src/app/globals.css` dan `src/lib/ger
 - Perubahan jumlah dikirim sebagai selisih (+1, -1), bukan jumlah akhir. Setiap fungsi database mengunci tongkrongan dulu.
 - Pelunasan saldo dicatat di `pelunasan`, tagihan asalnya tidak diubah. Hanya penerima uang yang bisa mengonfirmasi, dibuktikan dengan link kelola miliknya. Saldo impas butuh persetujuan kedua pihak. Karena itu, tagihan baru atas nama yang pernah jadi pembayar wajib membawa bukti yang sama.
 - `tagihan_menu` menyimpan harga saat itu. Perubahan di `menu` hanya berlaku untuk tagihan berikutnya.
+
+## Online
+
+Langkah memasang di Vercel dan Supabase ada di `docs/ONLINE.md`. `.env.local` selalu mengarah ke database lokal; kunci online hanya diisi di Vercel. Region ada di `vercel.json` dan harus sama dengan lokasi database.
 
 ## Next.js
 

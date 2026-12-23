@@ -93,6 +93,10 @@ function PilihNama({ data: { pembayar, teman, kenalan } }: { data: DataTeman }) 
           gabung(cariKenalan(kenalan, nama)?.id ?? idBaru(), nama)
         }
       />
+      <p className="mt-8 border-t border-garis pt-4 text-kecil text-sekunder wrap-anywhere">
+        Kamu {pembayar}? Akses mengelola tagihan ada di browser tempat kamu
+        membuatnya. Untuk memakainya di sini, buka link kelola yang kamu simpan.
+      </p>
     </div>
   );
 }

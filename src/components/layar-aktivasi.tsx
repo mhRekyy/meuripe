@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ambilKelola } from "@/lib/kelola-dari-link";
+import { ambilKelola, salinKelola } from "@/lib/kelola-dari-link";
 import { BilahAksi } from "./bilah-aksi";
 import { Kepala } from "./kepala";
 import { TautanTombol, Tombol } from "./tombol";
@@ -46,6 +46,7 @@ export function LayarAktivasi() {
   const [keadaan, setKeadaan] = useState<Keadaan>({ jenis: "memuat" });
   const [mengaktifkan, setMengaktifkan] = useState(false);
   const [gagal, setGagal] = useState(false);
+  const [salinan, setSalinan] = useState<"berhasil" | "gagal">();
 
   useEffect(() => {
     let batal = false;
@@ -85,6 +86,16 @@ export function LayarAktivasi() {
       setGagal(true);
     }
     setMengaktifkan(false);
+  }
+
+  async function salin() {
+    if (!kelola) return;
+    const berhasil = await salinKelola(
+      location.origin,
+      kelola,
+      navigator.clipboard,
+    );
+    setSalinan(berhasil ? "berhasil" : "gagal");
   }
 
   const kelas = "mx-auto flex w-full max-w-[36rem] flex-1 flex-col px-sisi";
@@ -137,8 +148,12 @@ export function LayarAktivasi() {
         </div>
       </dl>
       <p className="mt-4 text-sekunder">
-        Setelah aktif, HP ini bisa mengonfirmasi lunas dan menghapus tagihan atas
-        nama {pembayar}. Jangan aktifkan di HP orang lain.
+        Setelah aktif, browser ini bisa mengonfirmasi lunas dan menghapus tagihan
+        atas nama {pembayar}. Jangan aktifkan di HP orang lain.
+      </p>
+      <p className="mt-4 text-sekunder">
+        Aksesnya hanya berlaku di browser ini. Kalau halaman ini terbuka di dalam
+        WhatsApp, salin linknya, lalu buka di browser yang biasa kamu pakai.
       </p>
       <BilahAksi className="sm:mt-6">
         {gagal && (
@@ -151,8 +166,21 @@ export function LayarAktivasi() {
           aria-busy={mengaktifkan}
           onClick={() => void aktifkan()}
         >
-          {mengaktifkan ? "Mengaktifkan..." : "Aktifkan di HP ini"}
+          {mengaktifkan ? "Mengaktifkan..." : "Aktifkan di browser ini"}
         </Tombol>
+        <Tombol
+          jenis="teks"
+          className="mt-2 w-full"
+          onClick={() => void salin()}
+        >
+          Salin link
+        </Tombol>
+        <p className="text-center text-kecil" role="status">
+          {salinan === "berhasil" &&
+            "Tersalin. Link ini rahasia, jangan tempel di grup."}
+          {salinan === "gagal" &&
+            "Belum tersalin. Tekan lama linknya di pesanmu, lalu pilih Salin."}
+        </p>
       </BilahAksi>
     </main>
   );
