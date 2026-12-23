@@ -42,9 +42,11 @@ Contoh hidup ada di `/gaya`. Token ada di `src/app/globals.css` dan `src/lib/ger
 
 - `src/lib/hitungan.ts`: semua rumus uang. Komponen tidak boleh menghitung sendiri.
 - `/t/<token>`: link teman. Browser yang membawa cookie kelola melihat layar pembayar, yang lain hanya melihat urusannya sendiri, tanpa selisih, total orang lain, atau kontrol pembayar.
-- `/k/<token>`: link kelola. Menyimpan token di cookie httpOnly lalu pindah ke `/t/`. Token kelola tidak boleh sampai ke JavaScript di browser.
+- `/kelola#<token>`: link kelola, satu per pembayar per tongkrongan. Membukanya tidak memberi akses sebelum "Aktifkan di HP ini" ditekan, lalu token masuk ke cookie httpOnly. Token ada setelah `#` supaya tidak sampai ke server, log, referrer, atau pratinjau. Hanya halaman ini yang JavaScript-nya boleh memegang token, di memori saja; jangan pasang analytics di sini.
 - `/g/<token>`: link tongkrongan. Semua tagihan, saldo antar dua orang, dan tagihan berikutnya. Link teman tidak boleh membocorkannya.
-- `src/lib/tongkrongan.ts`: menyusun saldo dan rincian dari semua tagihan.
+- `src/lib/tongkrongan.ts`: menyusun saldo, rincian, dan isi pengingat dari semua tagihan.
+- `src/lib/whatsapp.ts`: semua pesan untuk orang lain. Hanya menerima link teman atau tongkrongan dan membuat URL-nya sendiri. Satu-satunya pesan berisi link kelola ada di `src/lib/server/pesan-kelola.ts`, untuk disimpan pemiliknya.
+- `src/lib/terakhir.ts`: link terakhir di browser. Token kelola tidak boleh disimpan di sini.
 - `src/lib/tagihan.ts`: bentuk data, perubahan, dan penyaringan data untuk teman. `src/lib/toko-tagihan.ts`: isi tagihan di browser, tap langsung terlihat lalu dikirim berurutan.
 - `src/lib/server/`: satu-satunya jalan ke database. Semua input divalidasi di `validasi.ts`.
 - `supabase/migrations/`: skema. Migrasi yang sudah masuk `main` jangan diubah, buat yang baru.
@@ -54,7 +56,7 @@ Contoh hidup ada di `/gaya`. Token ada di `src/app/globals.css` dan `src/lib/ger
 - RLS aktif tanpa policy, dan hak `anon` dicabut. Tabel baru harus sama. Browser hanya memakai publishable key untuk sinyal Realtime yang berisi nomor versi, bukan isi data.
 - `SUPABASE_SECRET_KEY` hanya dibaca `src/lib/server/supabase.ts`.
 - Perubahan jumlah dikirim sebagai selisih (+1, -1), bukan jumlah akhir. Setiap fungsi database mengunci tongkrongan dulu.
-- Pelunasan saldo dicatat di `pelunasan`, tagihan asalnya tidak diubah. Hanya penerima uang yang bisa mengonfirmasi, dibuktikan dengan link kelola tagihan miliknya. Karena itu, tagihan baru atas nama yang pernah jadi pembayar wajib membawa bukti yang sama.
+- Pelunasan saldo dicatat di `pelunasan`, tagihan asalnya tidak diubah. Hanya penerima uang yang bisa mengonfirmasi, dibuktikan dengan link kelola miliknya. Saldo impas butuh persetujuan kedua pihak. Karena itu, tagihan baru atas nama yang pernah jadi pembayar wajib membawa bukti yang sama.
 - `tagihan_menu` menyimpan harga saat itu. Perubahan di `menu` hanya berlaku untuk tagihan berikutnya.
 
 ## Next.js

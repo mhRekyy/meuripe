@@ -1,6 +1,4 @@
-import { BilahAksi } from "@/components/bilah-aksi";
-import { TautanLanjut } from "@/components/tautan-lanjut";
-import { TautanTombol } from "@/components/tombol";
+import { AksiBeranda } from "@/components/aksi-beranda";
 
 export default function Home() {
   return (
@@ -13,12 +11,7 @@ export default function Home() {
           Bayarin dulu, beres belakangan.
         </p>
       </div>
-      <BilahAksi className="sm:mt-0 sm:w-72">
-        <TautanTombol href="/buat" className="w-full">
-          Buat tagihan
-        </TautanTombol>
-        <TautanLanjut />
-      </BilahAksi>
+      <AksiBeranda />
     </main>
   );
 }

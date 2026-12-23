@@ -8,7 +8,8 @@ const pesanGalat: Record<string, string> = {
   berubah: "Saldonya baru saja berubah. Cek nominalnya, lalu coba lagi.",
   terhalang:
     "Masih ada pembayaran tagihan yang menunggu konfirmasi. Bereskan itu dulu.",
-  "tidak-boleh": "Hanya penerima uang yang bisa mengonfirmasi.",
+  "tidak-boleh":
+    "Aksi ini butuh link kelola orangnya. Aktifkan dulu di browser ini.",
 };
 const pesanGagal = "Belum tersimpan. Cek koneksimu, lalu coba lagi.";
 
@@ -28,6 +29,7 @@ export function useTongkrongan(token: string, awal: PotretTongkrongan) {
   const [potret, setPotret] = useState(awal);
   const [galat, setGalat] = useState<string>();
   const [sibuk, setSibuk] = useState(false);
+  const [hilang, setHilang] = useState(false);
   const versi = useRef(awal.versi);
   const mengirim = useRef(false);
 
@@ -42,6 +44,8 @@ export function useTongkrongan(token: string, awal: PotretTongkrongan) {
     try {
       const respons = await minta(token);
       if (respons.ok) terima(await respons.json());
+      // Linknya baru saja diganti dari layar lain.
+      else if (respons.status === 404) setHilang(true);
     } catch {
       // Dicoba lagi di pengecekan berikutnya.
     }
@@ -81,5 +85,12 @@ export function useTongkrongan(token: string, awal: PotretTongkrongan) {
     }
   }
 
-  return { data: potret.data, galat, sibuk, kirim, tutupGalat: () => setGalat(undefined) };
+  return {
+    data: potret.data,
+    hilang,
+    galat,
+    sibuk,
+    kirim,
+    tutupGalat: () => setGalat(undefined),
+  };
 }

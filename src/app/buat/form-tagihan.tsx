@@ -5,6 +5,7 @@ import { useRef, useState, useTransition, type FormEvent } from "react";
 import { BilahAksi } from "@/components/bilah-aksi";
 import { KolomInput, KolomRupiah } from "@/components/kolom-input";
 import { Tombol } from "@/components/tombol";
+import { ingatTongkrongan } from "@/lib/terakhir";
 import { buat } from "./aksi";
 
 export function FormTagihan({
@@ -44,8 +45,10 @@ export function FormTagihan({
       const hasil = await buat({ nama, total, infoBayar }, tongkrongan).catch(
         () => ({ galat: "gagal" as const }),
       );
-      if ("token" in hasil) router.push(`/t/${hasil.token}`);
-      else setGalat(hasil.galat);
+      if ("token" in hasil) {
+        if (hasil.tongkrongan) ingatTongkrongan(hasil.tongkrongan);
+        router.push(`/t/${hasil.token}`);
+      } else setGalat(hasil.galat);
     });
   }
 
@@ -99,7 +102,7 @@ export function FormTagihan({
         {galat && (
           <p className="text-kecil text-error" role="alert">
             {galat === "perlu-bukti"
-              ? `${nama.trim()} sudah pernah bayarin. Buka link kelola miliknya di browser ini dulu, lalu coba lagi.`
+              ? `${nama.trim()} sudah pernah bayarin. Aktifkan link kelola miliknya di browser ini dulu, lalu coba lagi.`
               : "Tagihannya belum tersimpan. Cek koneksimu, lalu coba lagi."}
           </p>
         )}

@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { buatToken, cocokHash, hashToken, tokenValid } from "./token";
+import {
+  buatKelola,
+  buatToken,
+  hashToken,
+  kelolaValid,
+  tokenValid,
+} from "./token";
 import { skemaPerintah, skemaTagihanBaru } from "./validasi";
 
 const id = "3f0c5a52-7d3b-4a1e-9a44-1c2d3e4f5a6b";
@@ -15,11 +21,12 @@ describe("token", () => {
     }
   });
 
-  test("hanya token yang tepat yang cocok dengan hash", () => {
-    const token = buatToken();
-    expect(cocokHash(token, hashToken(token))).toBe(true);
-    for (const salah of [undefined, "", hashToken(token), buatToken()]) {
-      expect(cocokHash(salah, hashToken(token))).toBe(false);
+  test("link kelola dan link lain tidak bisa saling menggantikan", () => {
+    const kelola = buatKelola();
+    expect(kelolaValid(kelola)).toBe(true);
+    expect(tokenValid(kelola)).toBe(false);
+    for (const salah of [undefined, "", buatToken(), `${kelola}x`, hashToken(kelola)]) {
+      expect(kelolaValid(salah)).toBe(false);
     }
   });
 });

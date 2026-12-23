@@ -1,5 +1,6 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
+  susunPengingat,
   susunTongkrongan,
   type IsiTongkrongan,
   type TagihanTongkrongan,
@@ -43,6 +44,7 @@ const contoh = (): IsiTongkrongan => ({
     tagihan("t2", "budi", "andi", 15_000),
   ],
   pelunasan: [],
+  pengelola: ["andi", "budi"],
 });
 
 const rincian = [
@@ -56,6 +58,8 @@ const tanda = {
   nominal: 8_000,
   rincian,
   dikonfirmasi: null,
+  setujuDari: false,
+  setujuKe: false,
 };
 
 test("saldo dihitung dari sisa utang di semua tagihan", () => {
@@ -70,6 +74,7 @@ test("saldo dihitung dari sisa utang di semua tagihan", () => {
       tandaBasi: false,
       terhalang: false,
       sayaPenerima: true,
+      setuju: [],
     },
   ]);
   expect(tagihan.map((t) => t.status)).toEqual(["belum-lunas", "belum-lunas"]);
@@ -121,4 +126,64 @@ test("sesudah lunas lewat saldo, tagihan lunas dan rinciannya tersimpan", () => 
   expect(susunTongkrongan(isi, []).saldo).toMatchObject([
     { dari: "budi", ke: "andi", nominal: 2_000 },
   ]);
+});
+
+test("impas: persetujuan berlaku selama asal utangnya sama, apa pun arahnya", () => {
+  const isi = contoh();
+  isi.tagihan[1].menu[0].harga = 23_000;
+  const asal = [rincian[0], { ...rincian[1], nominal: 23_000 }];
+  const setuju = {
+    ...tanda,
+    dari: "andi",
+    ke: "budi",
+    nominal: 0,
+    rincian: asal,
+    setujuDari: true,
+  };
+  const data = susunTongkrongan({ ...isi, pelunasan: [setuju] }, ["budi"]);
+  expect(data.saldo[0]).toMatchObject({
+    nominal: 0,
+    menungguId: "p1",
+    setuju: ["andi"],
+  });
+
+  // Masih impas, tetapi nominal asalnya berubah.
+  for (const t of isi.tagihan) t.menu[0].harga = 24_000;
+  expect(
+    susunTongkrongan({ ...isi, pelunasan: [setuju] }, []).saldo[0],
+  ).toMatchObject({ nominal: 0, menungguId: null, tandaBasi: true, setuju: [] });
+});
+
+describe("pengingat", () => {
+  const susun = (isi: IsiTongkrongan, penerima = "andi") =>
+    susunPengingat(susunTongkrongan(isi, []), "token-g", penerima);
+
+  test("lintas tagihan memakai saldo bersih dan link tongkrongan", () => {
+    expect(susun(contoh())).toEqual({
+      penerima: "Andi",
+      link: { jenis: "tongkrongan", token: "token-g" },
+      utang: [{ nama: "Budi", nominal: 8_000, bersih: true }],
+    });
+  });
+
+  test("satu tagihan cukup memakai link teman", () => {
+    const isi = contoh();
+    isi.tagihan.pop();
+    expect(susun(isi)).toEqual({
+      penerima: "Andi",
+      link: { jenis: "teman", token: "token-t1" },
+      utang: [{ nama: "Budi", nominal: 23_000, bersih: false }],
+    });
+  });
+
+  test("yang dipiutangi, impas, dan menunggu konfirmasi tidak disebut", () => {
+    expect(susun(contoh(), "budi")).toBeNull();
+    expect(susun({ ...contoh(), pelunasan: [tanda] })).toBeNull();
+    const ditandai = contoh();
+    ditandai.tagihan[0].orang[1].ditandai = 23_000;
+    expect(susun(ditandai)).toBeNull();
+    const impas = contoh();
+    impas.tagihan[1].menu[0].harga = 23_000;
+    expect(susun(impas)).toBeNull();
+  });
 });

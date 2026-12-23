@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { afterAll, describe, expect, test } from "vitest";
 import { ringkas, type DataTagihan, type Perintah } from "../tagihan";
 import { database } from "./supabase";
+import { hashToken } from "./token";
 import {
   bacaTagihan,
   buatTagihan,
@@ -32,7 +33,7 @@ async function tagihanBaru(total = 87_000) {
     infoBayar: "",
   });
   dibuat.push(token);
-  const pembayar: Akses = { token, kelola };
+  const pembayar: Akses = { token, bukti: [hashToken(kelola)] };
   const lihat = async () => {
     const potret = await bacaTagihan(pembayar);
     if (potret.peran !== "pembayar") throw new Error("bukan pembayar");
@@ -105,6 +106,9 @@ describe("akses", () => {
       ["baca_tagihan", { p_token: token }],
       ["akses_dari_kelola", { p_hash_kelola: "x" }],
       ["baca_tongkrongan", { p_token: token }],
+      ["ganti_kelola", { p_token: token, p_orang: randomUUID(), p_bukti: [], p_hash_baru: "x" }],
+      ["ganti_link_tongkrongan", { p_token: token, p_bukti: [], p_token_baru: "x" }],
+      ["setujui_impas", { p_token: token, p_orang: randomUUID(), p_lawan: randomUUID(), p_bukti: [], p_rincian: [], p_versi: 1 }],
       ["konfirmasi_saldo", { p_token: token, p_id: randomUUID(), p_bukti: [], p_versi: 1 }],
       ["hapus_tagihan", { p_token: token, p_hash_kelola: "x" }],
     ] as const) {
@@ -118,14 +122,14 @@ describe("akses", () => {
     const t = await tagihanBaru();
     const budi = await t.gabung("Budi");
     expect((await bacaTagihan({ token: t.token })).peran).toBe("teman");
-    expect((await bacaTagihan({ ...budi, kelola: t.token })).peran).toBe("teman");
+    expect((await bacaTagihan({ ...budi, bukti: [hashToken(t.token)] })).peran).toBe("teman");
     expect((await bacaTagihan(t.pembayar)).peran).toBe("pembayar");
     expect(JSON.stringify(await bacaTagihan(t.pembayar))).not.toContain("hash");
 
     for (const token of ["x".repeat(32), "", "' or 1=1", t.kelola]) {
       await expect(bacaTagihan({ token })).rejects.toThrow("tidak-ada");
     }
-    expect((await aksesDariKelola(t.kelola))?.token).toBe(t.token);
+    expect(await aksesDariKelola(t.kelola)).toMatchObject({ pembayar: "Andi" });
     expect(await aksesDariKelola(t.token)).toBeNull();
   });
 
@@ -145,8 +149,8 @@ describe("akses", () => {
       { jenis: "ubah-jumlah", orangId: pembayarId, menuId: kopi.id, beda: 1 },
     ];
     for (const p of terlarang) {
-      for (const kelola of [undefined, t.token, lain.kelola]) {
-        await expect(jalankan({ ...budi, kelola }, p)).rejects.toThrow("tidak-boleh");
+      for (const bukti of [undefined, [hashToken(t.token)], [hashToken(lain.kelola)]]) {
+        await expect(jalankan({ ...budi, bukti }, p)).rejects.toThrow("tidak-boleh");
       }
     }
     await expect(

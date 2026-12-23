@@ -13,7 +13,8 @@ import {
   type Ringkasan,
   type RingkasanOrang,
 } from "@/lib/tagihan";
-import { linkWhatsApp, pesanAjakan } from "@/lib/whatsapp";
+import type { Pengingat } from "@/lib/tongkrongan";
+import { pesanAjakan, pesanPengingat } from "@/lib/whatsapp";
 import { AksiKecil } from "./aksi-kecil";
 import { AngkaRupiah } from "./angka-rupiah";
 import { BilahAksi } from "./bilah-aksi";
@@ -21,14 +22,13 @@ import { BlokSelisih } from "./blok-selisih";
 import { Ikon } from "./ikon";
 import { Kepala } from "./kepala";
 import { Panel } from "./panel";
+import { PanelPesan } from "./panel-pesan";
+import { PanelSimpanKelola } from "./simpan-kelola";
 import { pindahLayar } from "./tautan-layar";
-import { Tombol, TombolLayar, TombolLuar } from "./tombol";
+import { tautanTeks, Tombol, TombolLayar, TombolLuar } from "./tombol";
 
 /** Sama dengan breakpoint `lg`, saat isi pesanan dan ringkasan berdampingan. */
 const LAYAR_LEBAR = "(width >= 64rem)";
-
-const tautanTeks =
-  "tekan flex min-h-sentuh items-center self-start pr-4 font-semibold underline underline-offset-4";
 
 function useLayarLebar(): boolean {
   return useSyncExternalStore(
@@ -69,9 +69,9 @@ export function IsiRingkasan({
   const { token, toko } = useToko();
   const [pilih, setPilih] = useState(false);
   const pembayar = ringkasan.orang.find((o) => o.pembayar)!;
-  const ajakan = linkWhatsApp(
-    pesanAjakan(pembayar.nama, `${useAsal()}/t/${token}`),
-  );
+  const asal = useAsal();
+  const [ajak, setAjak] = useState(false);
+  const bukaAjakan = () => setAjak(true);
   const { selisih, orang, cara, semuaLunas } = ringkasan;
   const adaTeman = orang.length > 1;
 
@@ -108,7 +108,7 @@ export function IsiRingkasan({
       <AksiUtama
         ringkasan={ringkasan}
         adaTeman={adaTeman}
-        ajakan={ajakan}
+        onAjak={bukaAjakan}
         onSelesaikan={() => setPilih(true)}
       />
 
@@ -125,14 +125,13 @@ export function IsiRingkasan({
         ))}
       </ul>
       {adaTeman ? (
-        <a
-          href={ajakan}
-          target="_blank"
-          rel="noreferrer"
+        <button
+          type="button"
           className={`${tautanTeks} mt-2`}
+          onClick={bukaAjakan}
         >
           Ajak teman lagi
-        </a>
+        </button>
       ) : (
         <p className="py-4 text-sekunder">
           Belum ada teman. Ajak mereka isi sendiri, atau tambah namanya di isi
@@ -140,13 +139,28 @@ export function IsiRingkasan({
         </p>
       )}
 
+      {orang.some(({ kekurangan }) => kekurangan > 0) && (
+        <Ingatkan token={token} asal={asal} />
+      )}
       {/* Tautan biasa: alamat tongkrongan baru diketahui lewat server. */}
       <a href={`/t/${token}/tongkrongan`} className={tautanTeks}>
         Lihat saldo tongkrongan
       </a>
 
       <Detail tagihan={tagihan} orang={orang} />
+      <PanelPesan
+        judul="Ajak teman isi pesanan"
+        pesan={pesanAjakan({
+          asal,
+          token,
+          pembayar: pembayar.nama,
+          total: tagihan.totalDibayar,
+        })}
+        buka={ajak}
+        onTutup={() => setAjak(false)}
+      />
       <KelolaTagihan
+        pembayarId={tagihan.pembayarId}
         sudahDilunasi={orang.some(({ lewatSaldo }) => lewatSaldo > 0)}
       />
 
@@ -168,16 +182,61 @@ export function IsiRingkasan({
   );
 }
 
+/** Isinya diambil saat dibuka, karena saldo bersih melihat semua tagihan. */
+function Ingatkan({ token, asal }: { token: string; asal: string }) {
+  const [buka, setBuka] = useState(false);
+  const [pesan, setPesan] = useState<string | null>(null);
+  const [kosong, setKosong] = useState<string>();
+
+  async function siapkan() {
+    setPesan(null);
+    setKosong(undefined);
+    setBuka(true);
+    try {
+      const respons = await fetch(`/t/${token}/pengingat`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!respons.ok) throw new Error(String(respons.status));
+      const { pengingat }: { pengingat: Pengingat | null } =
+        await respons.json();
+      if (pengingat) setPesan(pesanPengingat({ asal, ...pengingat }));
+      else {
+        setKosong(
+          "Tidak ada yang perlu diingatkan. Utangnya impas dengan tagihan lain atau sedang menunggu konfirmasi.",
+        );
+      }
+    } catch {
+      setKosong("Pesannya belum bisa disiapkan. Cek koneksimu, lalu coba lagi.");
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className={tautanTeks} onClick={() => void siapkan()}>
+        Ingatkan yang belum lunas
+      </button>
+      <PanelPesan
+        judul="Ingatkan yang belum lunas"
+        pesan={pesan}
+        kosong={kosong}
+        buka={buka}
+        onTutup={() => setBuka(false)}
+      />
+    </>
+  );
+}
+
 /** Satu aksi utama, tergantung apa yang masih perlu dibereskan. */
 function AksiUtama({
   ringkasan: { selisih, beres, semuaLunas },
   adaTeman,
-  ajakan,
+  onAjak,
   onSelesaikan,
 }: {
   ringkasan: Ringkasan;
   adaTeman: boolean;
-  ajakan: string;
+  onAjak: () => void;
   onSelesaikan: () => void;
 }) {
   const { token } = useToko();
@@ -185,9 +244,9 @@ function AksiUtama({
   if (!adaTeman) {
     return (
       <BilahAksi className={posisi}>
-        <TombolLuar href={ajakan} className="w-full">
+        <Tombol className="w-full" onClick={onAjak}>
           Ajak teman isi pesanan
-        </TombolLuar>
+        </Tombol>
         {!beres && selisih.tanda === "belum-diakui" && (
           <Tombol jenis="teks" className="mt-2 w-full" onClick={onSelesaikan}>
             Selesaikan selisih
@@ -450,8 +509,15 @@ function Detail({
 }
 
 /** Hal yang jarang dipakai: menyimpan akses kelola dan menghapus tagihan. */
-function KelolaTagihan({ sudahDilunasi }: { sudahDilunasi: boolean }) {
-  const { token, toko } = useToko();
+function KelolaTagihan({
+  pembayarId,
+  sudahDilunasi,
+}: {
+  pembayarId: string;
+  sudahDilunasi: boolean;
+}) {
+  const { toko } = useToko();
+  const [simpan, setSimpan] = useState(false);
   const [hapus, setHapus] = useState(false);
   return (
     <section
@@ -459,17 +525,21 @@ function KelolaTagihan({ sudahDilunasi }: { sudahDilunasi: boolean }) {
       className="mt-2 border-t border-garis pt-4 pb-8"
     >
       <p className="text-kecil text-sekunder">
-        Yang bisa mengonfirmasi lunas hanya browser ini. Simpan link kelolanya
-        supaya tidak hilang.
+        Akses mengelola tagihanmu tersimpan di browser ini. Simpan link kelolanya
+        supaya tidak hilang atau untuk pindah HP.
       </p>
-      <a
-        href={`/t/${token}/simpan-kelola`}
-        target="_blank"
-        rel="noreferrer"
+      <button
+        type="button"
         className={tautanTeks}
+        onClick={() => setSimpan(true)}
       >
-        Kirim link kelola ke WhatsApp sendiri
-      </a>
+        Simpan link kelola
+      </button>
+      <PanelSimpanKelola
+        orangId={pembayarId}
+        buka={simpan}
+        onTutup={() => setSimpan(false)}
+      />
       {sudahDilunasi ? (
         <p className="mt-2 text-kecil text-sekunder">
           Tagihan ini tidak bisa dihapus karena sudah masuk pelunasan saldo.

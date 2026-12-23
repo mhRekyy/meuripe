@@ -1,28 +1,96 @@
 "use client";
 
-// Mengingat link teman terakhir di browser ini. Link kelola tidak disimpan di sini.
-import { useSyncExternalStore } from "react";
+// Mengingat link terakhir di browser ini. Link kelola tidak pernah disimpan di sini.
+import { useMemo, useSyncExternalStore } from "react";
 
-const KUNCI = "meuripe:terakhir";
+const KUNCI_TAGIHAN = "meuripe:terakhir";
+const KUNCI_TONGKRONGAN = "meuripe:tongkrongan";
 
-export function ingatTerakhir(token: string | null): void {
+export type TongkronganTerakhir = { token: string; nama: string };
+
+const pendengar = new Set<() => void>();
+
+function dengarkan(beriTahu: () => void) {
+  pendengar.add(beriTahu);
+  return () => void pendengar.delete(beriTahu);
+}
+
+function simpan(kunci: string, isi: string | null) {
   try {
-    if (token) localStorage.setItem(KUNCI, token);
-    else localStorage.removeItem(KUNCI);
+    if (isi === null) localStorage.removeItem(kunci);
+    else localStorage.setItem(kunci, isi);
   } catch {
-    // Penyimpanan diblokir: hanya tautan di beranda yang tidak muncul.
+    // Penyimpanan diblokir: hanya jalan pintas di beranda yang tidak muncul.
+  }
+  pendengar.forEach((beriTahu) => beriTahu());
+}
+
+function ambil(kunci: string): string | null {
+  try {
+    return localStorage.getItem(kunci);
+  } catch {
+    return null;
   }
 }
 
-function baca(): string | null {
+const tokenSah = (token: unknown): token is string =>
+  typeof token === "string" && /^[A-Za-z0-9_-]{32}$/.test(token);
+
+export function ingatTerakhir(token: string | null): void {
+  simpan(KUNCI_TAGIHAN, token);
+}
+
+export function ingatTongkrongan({ token, nama }: TongkronganTerakhir): void {
+  if (tokenSah(token)) simpan(KUNCI_TONGKRONGAN, JSON.stringify({ token, nama }));
+}
+
+/** Hanya menghapus kalau yang diingat masih token ini. */
+export function lupakanTongkrongan(token: string): void {
+  if (bacaTongkrongan(ambil(KUNCI_TONGKRONGAN))?.token === token) {
+    simpan(KUNCI_TONGKRONGAN, null);
+  }
+}
+
+export function bacaTongkrongan(teks: string | null): TongkronganTerakhir | null {
   try {
-    const token = localStorage.getItem(KUNCI);
-    return token && /^[A-Za-z0-9_-]{32}$/.test(token) ? token : null;
+    const isi = JSON.parse(teks ?? "null");
+    return tokenSah(isi?.token) && typeof isi.nama === "string"
+      ? { token: isi.token, nama: isi.nama }
+      : null;
   } catch {
     return null;
   }
 }
 
 export function useTerakhir(): string | null {
-  return useSyncExternalStore(() => () => {}, baca, () => null);
+  const token = useSyncExternalStore(
+    dengarkan,
+    () => ambil(KUNCI_TAGIHAN),
+    () => null,
+  );
+  return tokenSah(token) ? token : null;
+}
+
+export function useTongkronganTerakhir(): TongkronganTerakhir | null {
+  const teks = useSyncExternalStore(
+    dengarkan,
+    () => ambil(KUNCI_TONGKRONGAN),
+    () => null,
+  );
+  return useMemo(() => bacaTongkrongan(teks), [teks]);
+}
+
+/**
+ * Memeriksa apakah link yang diingat masih berlaku. Hanya jawaban "tidak ada"
+ * dari server yang menghapusnya, bukan koneksi yang putus.
+ */
+export async function periksaTongkrongan(token: string): Promise<boolean> {
+  try {
+    const respons = await fetch(`/g/${token}/data`, { cache: "no-store" });
+    if (respons.status !== 404) return true;
+    lupakanTongkrongan(token);
+    return false;
+  } catch {
+    return true;
+  }
 }

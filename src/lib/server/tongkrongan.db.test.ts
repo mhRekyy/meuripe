@@ -8,10 +8,15 @@ import {
   bacaTagihan,
   buatTagihan,
   jalankan,
-  type AksesKelola,
 } from "./tagihan-db";
 import { hashToken } from "./token";
-import { bacaTongkrongan, jalankanSaldo, tambahTagihan } from "./tongkrongan-db";
+import {
+  bacaTongkrongan,
+  gantiKelola,
+  gantiLinkTongkrongan,
+  jalankanSaldo,
+  tambahTagihan,
+} from "./tongkrongan-db";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 if (!["127.0.0.1", "localhost"].includes(new URL(url).hostname)) {
@@ -19,23 +24,28 @@ if (!["127.0.0.1", "localhost"].includes(new URL(url).hostname)) {
 }
 
 const dibuat: string[] = [];
-type Tagihan = { kelola: string; akses: AksesKelola };
+type Tagihan = { token: string; kelola: string };
 
-async function bukaTongkrongan(): Promise<Tagihan> {
-  const { kelola } = await buatTagihan({ nama: "Andi", total: 87_000, infoBayar: "" });
+async function bukaTongkrongan() {
+  const { token, kelola } = await buatTagihan({ nama: "Andi", total: 87_000, infoBayar: "" });
   const akses = (await aksesDariKelola(kelola))!;
   dibuat.push(akses.tongkrongan);
-  return { kelola, akses };
+  return { token, kelola, tongkrongan: akses.tongkrongan };
 }
 
-const isiTagihan = async ({ kelola, akses }: Tagihan) => {
-  const potret = await bacaTagihan({ token: akses.token, kelola });
+const pembayar = ({ token, kelola }: Tagihan) => ({
+  token,
+  bukti: [hashToken(kelola)],
+});
+
+const isiTagihan = async (tagihan: Tagihan) => {
+  const potret = await bacaTagihan(pembayar(tagihan));
   if (potret.peran !== "pembayar") throw new Error("bukan pembayar");
   return potret.data;
 };
 
 /** Teman bergabung lewat link teman, lalu memesan satu item. */
-async function pesan({ akses: { token } }: Tagihan, nama: string, harga: number) {
+async function pesan({ token }: Tagihan, nama: string, harga: number) {
   const hasil = await jalankan({ token }, { jenis: "tambah-orang", id: randomUUID(), nama });
   const saya = { token, sayaId: hasil!.sayaId! };
   await jalankan(saya, {
@@ -49,15 +59,16 @@ async function pesan({ akses: { token } }: Tagihan, nama: string, harga: number)
 }
 
 /** Contoh wajib: Budi berutang 23.000 ke Andi, Andi berutang 15.000 ke Budi. */
-async function contoh() {
+async function contoh(hargaAndi = 15_000) {
   const milikAndi = await bukaTongkrongan();
-  const token = milikAndi.akses.tongkrongan;
+  const token = milikAndi.tongkrongan;
   const budi = await pesan(milikAndi, "Budi", 23_000);
-  const milikBudi = await tambahTagihan(
+  const baru = await tambahTagihan(
     { token, bukti: [] },
     { nama: "budi", total: 50_000, infoBayar: "" },
   );
-  const andi = await pesan(milikBudi, "Andi", 15_000);
+  const milikBudi = { token: baru.token, kelola: baru.kelola! };
+  const andi = await pesan(milikBudi, "Andi", hargaAndi);
   return {
     token,
     milikAndi,
@@ -77,7 +88,7 @@ async function contoh() {
 }
 
 afterAll(async () => {
-  for (const token of dibuat) {
+  for (const token of dibuat.filter((t) => t !== "")) {
     const { data } = await database()
       .from("tongkrongan")
       .select("id")
@@ -110,8 +121,12 @@ describe("tagihan berikutnya", () => {
     for (const akses of [c.umum, c.aksesBudi, { ...c.umum, bukti: [hashToken(c.token)] }]) {
       await expect(tambahTagihan(akses, baru)).rejects.toThrow("tidak-boleh");
     }
-    const { akses } = await tambahTagihan(c.aksesAndi, baru);
-    expect(akses.pembayarId).toBe(c.andi.sayaId);
+    const kedua = await tambahTagihan(c.aksesAndi, baru);
+    expect(kedua.pembayarId).toBe(c.andi.sayaId);
+    // Link kelola yang sama membuka tagihan baru, jadi tidak ada link kedua.
+    expect(kedua.kelola).toBeNull();
+    const potret = await bacaTagihan({ token: kedua.token, bukti: c.aksesAndi.bukti });
+    expect(potret.peran).toBe("pembayar");
   });
 });
 
@@ -152,7 +167,7 @@ describe("pelunasan saldo", () => {
     expect(ringkas(sesudah[0]).orang[1]).toMatchObject({ status: "lunas", lewatSaldo: 23_000 });
 
     await expect(
-      jalankan({ token: c.milikAndi.akses.token, kelola: c.milikAndi.kelola }, { jenis: "hapus" }),
+      jalankan(pembayar(c.milikAndi), { jenis: "hapus" }),
     ).rejects.toThrow("sudah-dilunasi");
   });
 
@@ -196,17 +211,14 @@ describe("pelunasan saldo", () => {
   test("tagihan yang baru ditandai masih bisa dihapus, tandanya ikut batal", async () => {
     const c = await contoh();
     await jalankanSaldo(c.umum, c.tandai);
-    await jalankan(
-      { token: c.milikBudi.akses.token, kelola: c.milikBudi.kelola },
-      { jenis: "hapus" },
-    );
+    await jalankan(pembayar(c.milikBudi), { jenis: "hapus" });
     const { data } = await bacaTongkrongan(c.umum);
     expect(data.saldo).toMatchObject([{ nominal: 23_000, menungguId: null, tandaBasi: false }]);
   });
 
   test("token salah ditolak dan hash kelola tidak ikut keluar", async () => {
     const c = await contoh();
-    for (const token of ["", "x".repeat(32), c.milikAndi.akses.token, c.milikAndi.kelola]) {
+    for (const token of ["", "x".repeat(32), c.milikAndi.token, c.milikAndi.kelola]) {
       await expect(bacaTongkrongan({ token, bukti: [] })).rejects.toThrow("tidak-ada");
     }
     const teks = JSON.stringify(await bacaTongkrongan(c.aksesAndi));
@@ -214,4 +226,129 @@ describe("pelunasan saldo", () => {
     // Link teman tidak membocorkan link tongkrongan.
     expect(JSON.stringify(await bacaTagihan(c.budi))).not.toContain(c.token);
   });
+});
+
+describe("saldo impas", () => {
+  test("baru tertutup setelah kedua pihak setuju, dan tagihan asli tetap", async () => {
+    const c = await contoh(23_000);
+    const sebelum = [await isiTagihan(c.milikAndi), await isiTagihan(c.milikBudi)];
+    const andi = { jenis: "setujui-impas", orang: c.andi.sayaId, lawan: c.budi.sayaId } as const;
+    const budi = { jenis: "setujui-impas", orang: c.budi.sayaId, lawan: c.andi.sayaId } as const;
+
+    // Tidak bisa menyetujui atas nama orang lain.
+    for (const [akses, p] of [[c.umum, andi], [c.aksesBudi, andi], [c.aksesAndi, budi]] as const) {
+      await expect(jalankanSaldo(akses, p)).rejects.toThrow("tidak-boleh");
+    }
+    await jalankanSaldo(c.aksesAndi, andi);
+    let { data } = await jalankanSaldo(c.aksesAndi, andi);
+    expect(data.lunas).toEqual([]);
+    expect(data.saldo[0]).toMatchObject({ nominal: 0, setuju: [c.andi.sayaId] });
+
+    // Persetujuan hanya bisa dibatalkan salah satu pihaknya.
+    const id = data.saldo[0].menungguId!;
+    await expect(jalankanSaldo(c.umum, { jenis: "batalkan", id })).rejects.toThrow("tidak-boleh");
+
+    ({ data } = await jalankanSaldo(c.aksesBudi, budi));
+    expect(data.saldo).toEqual([]);
+    expect(data.lunas).toHaveLength(1);
+    expect(data.lunas[0]).toMatchObject({ nominal: 0 });
+    expect(data.lunas[0].rincian.map((r) => r.nominal)).toEqual([23_000, 23_000]);
+    expect(data.tagihan.every((t) => t.status !== "belum-lunas")).toBe(true);
+
+    const sesudah = [await isiTagihan(c.milikAndi), await isiTagihan(c.milikBudi)];
+    expect(
+      sesudah.map((t) => ({ ...t, orang: t.orang.map((o) => ({ ...o, lewatSaldo: 0 })) })),
+    ).toEqual(sebelum);
+  });
+
+  test("dua persetujuan bersamaan menutup tepat sekali", async () => {
+    const c = await contoh(23_000);
+    const [a, b] = [c.andi.sayaId, c.budi.sayaId];
+    await Promise.all([
+      jalankanSaldo(c.aksesAndi, { jenis: "setujui-impas", orang: a, lawan: b }),
+      jalankanSaldo(c.aksesBudi, { jenis: "setujui-impas", orang: b, lawan: a }),
+    ]);
+    const { data } = await bacaTongkrongan(c.umum);
+    expect(data.lunas).toHaveLength(1);
+    expect(data.saldo).toEqual([]);
+  });
+
+  test("asal utang berubah: persetujuan lama tidak berlaku", async () => {
+    const c = await contoh(23_000);
+    const [a, b] = [c.andi.sayaId, c.budi.sayaId];
+    await jalankanSaldo(c.aksesAndi, { jenis: "setujui-impas", orang: a, lawan: b });
+    for (const saya of [c.andi, c.budi]) {
+      const item = { jenis: "tambah-menu", id: randomUUID(), orangId: saya.sayaId } as const;
+      await jalankan(saya, { ...item, nama: "Teh", harga: 5_000 });
+    }
+    const { data } = await jalankanSaldo(c.aksesBudi, { jenis: "setujui-impas", orang: b, lawan: a });
+    expect(data.lunas).toEqual([]);
+    expect(data.saldo[0]).toMatchObject({ nominal: 0, setuju: [b] });
+  });
+
+  test("saldo yang tidak impas tidak bisa ditutup, juga langsung di database", async () => {
+    const c = await contoh();
+    const [a, b] = [c.andi.sayaId, c.budi.sayaId];
+    await expect(
+      jalankanSaldo(c.aksesAndi, { jenis: "setujui-impas", orang: a, lawan: b }),
+    ).rejects.toThrow("berubah");
+
+    const impas = await contoh(23_000);
+    const { data } = await jalankanSaldo(impas.aksesAndi, {
+      jenis: "setujui-impas",
+      orang: impas.andi.sayaId,
+      lawan: impas.budi.sayaId,
+    });
+    const { error } = await database()
+      .from("pelunasan")
+      .update({ dikonfirmasi: new Date().toISOString() })
+      .eq("id", data.saldo[0].menungguId!);
+    expect(error?.code).toBe("23514");
+  });
+});
+
+describe("mengganti link", () => {
+  test("link kelola: yang lama mati, yang baru membuka semua tagihannya", async () => {
+    const c = await contoh();
+    for (const akses of [c.umum, c.aksesBudi]) {
+      await expect(gantiKelola(akses, c.andi.sayaId)).rejects.toThrow("tidak-boleh");
+    }
+    const baru = await gantiKelola(c.aksesAndi, c.andi.sayaId);
+    expect(await aksesDariKelola(c.milikAndi.kelola)).toBeNull();
+    expect((await bacaTagihan(pembayar(c.milikAndi))).peran).toBe("teman");
+    expect((await bacaTagihan(pembayar({ ...c.milikAndi, kelola: baru }))).peran).toBe("pembayar");
+    await expect(gantiKelola(c.aksesAndi, c.andi.sayaId)).rejects.toThrow("tidak-boleh");
+    // Link kelola orang lain tidak ikut mati.
+    expect((await bacaTagihan(pembayar(c.milikBudi))).peran).toBe("pembayar");
+  });
+
+  test("link tongkrongan: link teman ikut diganti, data dan akses kelola tetap", async () => {
+    const c = await contoh();
+    await expect(gantiLinkTongkrongan(c.umum)).rejects.toThrow("tidak-boleh");
+    const sebelum = await bacaTongkrongan(c.aksesAndi);
+    const token = await gantiLinkTongkrongan(c.aksesAndi);
+    dibuat.push(token);
+    dibuat[dibuat.indexOf(c.token)] = "";
+
+    await expect(bacaTongkrongan(c.umum)).rejects.toThrow("tidak-ada");
+    for (const t of [c.milikAndi, c.milikBudi]) {
+      await expect(bacaTagihan({ token: t.token })).rejects.toThrow("tidak-ada");
+    }
+    const { data, kanal } = await bacaTongkrongan({ token, bukti: c.aksesAndi.bukti });
+    expect(kanal).not.toBe(sebelum.kanal);
+    expect(data.saldo).toEqual(sebelum.data.saldo);
+    expect(new Set(data.tagihan.map((t) => t.token)).size).toBe(2);
+    for (const t of data.tagihan) expect(t.token).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect((await aksesDariKelola(c.milikAndi.kelola))?.tongkrongan).toBe(token);
+  });
+});
+
+test("link kelola yang dimatikan migration tidak bisa diambil alih", async () => {
+  const c = await contoh();
+  await database().from("orang").update({ hash_kelola: null }).eq("id", c.andi.sayaId);
+  const potret = await bacaTagihan(pembayar(c.milikAndi));
+  expect(potret.peran).toBe("teman");
+  await expect(
+    tambahTagihan(c.umum, { nama: "Andi", total: 1_000, infoBayar: "" }),
+  ).rejects.toThrow("tidak-boleh");
 });

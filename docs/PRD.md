@@ -57,15 +57,22 @@ Contoh: Andi membayar Rp87.000 untuk empat orang.
 | Fitur | Selesai kalau |
 | --- | --- |
 | Buat tagihan | Pembayar bisa lanjut hanya dengan mengisi nama dan total |
-| Bagikan link | Tombol WhatsApp membuka pesan yang sudah berisi link |
+| Bagikan link | Pembayar melihat isi pesan berisi link teman, lalu mengirimnya sendiri dari WhatsApp |
 | Isi pesanan | Teman memilih nama, lalu menambah item dengan satu tap |
 | Menu langganan | Nama dan harga item tersimpan untuk tagihan berikutnya di kelompok itu |
 | Cek selisih | Sisa yang belum diakui atau kelebihan isi terlihat dan berubah otomatis |
 | Status bayar | Teman menandai "sudah ganti", lalu pembayar mengonfirmasi lunas |
-| Pengingat | Pembayar bisa mengirim pesan WhatsApp berisi nama dan nominal yang belum lunas |
+| Pengingat | Pembayar bisa mengirim pesan WhatsApp berisi nama dan nominal yang belum lunas, memakai saldo bersih kalau utangnya lintas tagihan |
 | Saldo tongkrongan | Utang bersih antara dua orang dari semua tagihan yang belum lunas terlihat beserta rinciannya, dan penerima uang bisa mengonfirmasi pelunasannya |
+| Saldo impas | Saldo Rp0 antara dua orang bisa ditutup sekaligus setelah keduanya setuju, dan rinciannya tetap tersimpan |
+| Tongkrongan terakhir | Beranda menawarkan "Buat tagihan di sini" untuk tongkrongan terakhir di browser itu |
+| Link kelola | Pembayar bisa menyimpan link rahasianya, mengaktifkannya di HP lain, dan mengganti link yang bocor |
 
 Pembayar juga bisa mengisikan pesanan teman yang tidak sempat membuka link.
+
+## Batas versi 1
+
+Tanpa login tidak ada pemulihan akses. Kalau link kelola hilang dan tidak ada lagi browser yang menyimpannya, tagihan orang itu tetap bisa dilihat, tetapi tidak bisa lagi dikonfirmasi, dihapus, atau ditambah atas namanya. Batas ini diterima untuk versi 1.
 
 ## Ditunda dari versi 1
 
@@ -81,6 +88,7 @@ Selisih = total dibayar - jumlah semua pesanan yang diisi
 | --- | --- |
 | Selisih lebih dari 0 | Tampilkan "Rp9.000 belum ada yang ngaku" |
 | Selisih kurang dari 0 | Minta kelompok mengecek harga atau item ganda |
+| Saldo dua orang Rp0 | Tetap terbuka sampai keduanya setuju menutup. Persetujuan batal kalau pesanannya berubah |
 | Selisih tidak ketemu | Pembayar memilih: tanggung sendiri, bagi rata, atau bebankan ke satu orang |
 | Harga menu berubah | Harga baru berlaku untuk tagihan berikutnya, tagihan lama tetap |
 | Pesanan diubah setelah lunas | Status kembali ke "belum lunas" sebesar kekurangannya |
@@ -93,6 +101,8 @@ Selisih = total dibayar - jumlah semua pesanan yang diisi
 | Teman malas mengisi | Isi lewat tap menu, dan pembayar boleh mengisikan |
 | Teman lupa pesanannya | Tampilkan selisih dan menu langganan sebagai pengingat |
 | Orang lain membuka link | Link sulit ditebak, nomor rekening opsional, tagihan bisa dihapus |
+| Link kelola bocor | Pemiliknya mengganti link, dan link lama langsung mati di semua HP lain |
+| Link tongkrongan bocor | Siapa pun yang pernah bayarin bisa menggantinya. Semua link teman ikut mati dan perlu dibagikan ulang |
 | Teman salah pilih nama | Perubahan tercatat dan pembayar bisa memperbaiki |
 
 ## Teknologi

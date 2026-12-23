@@ -1,21 +1,21 @@
 import "server-only";
 import type { cookies } from "next/headers";
-import type { Akses, AksesKelola } from "./tagihan-db";
-import { hashToken, tokenValid } from "./token";
+import type { Akses } from "./tagihan-db";
+import { hashToken, kelolaValid } from "./token";
 import type { AksesTongkrongan } from "./tongkrongan-db";
 
-export const COOKIE_KELOLA = "kelola";
+const AWALAN_KELOLA = "kelola_";
 export const COOKIE_SAYA = "saya";
 
 const SATU_TAHUN = 60 * 60 * 24 * 365;
 
-/** Cookie hanya dikirim untuk alamat itu dan tidak terbaca JavaScript. */
-export function setelanCookie(token: string, jalur: "t" | "g" = "t") {
+/** Cookie tidak terbaca JavaScript dan hanya dikirim untuk jalur itu. */
+export function setelanCookie(jalur: string) {
   return {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
-    path: `/${jalur}/${token}`,
+    path: jalur,
     maxAge: SATU_TAHUN,
   } as const;
 }
@@ -30,42 +30,36 @@ type Penulis = {
   ) => unknown;
 };
 
-/**
- * Menyimpan akses kelola di dua alamat: tagihannya, dan tongkrongannya sebagai
- * bukti bahwa browser ini milik pembayar itu.
- */
-export function simpanKelola(
-  cookie: Penulis,
-  kelola: string,
-  { token, tongkrongan, pembayarId }: AksesKelola,
-) {
-  cookie.set(COOKIE_KELOLA, kelola, setelanCookie(token));
-  cookie.set(
-    `${COOKIE_KELOLA}_${pembayarId}`,
-    kelola,
-    setelanCookie(tongkrongan, "g"),
-  );
+/** Berlaku di semua tagihan orang ini, jadi tidak terikat satu alamat. */
+export function simpanKelola(cookie: Penulis, orangId: string, kelola: string) {
+  cookie.set(`${AWALAN_KELOLA}${orangId}`, kelola, setelanCookie("/"));
+}
+
+/** Token aslinya, khusus untuk pemiliknya menyimpan atau berpindah layar. */
+export function kelolaMilik(cookie: Pembaca, orangId: string) {
+  return cookie.get(`${AWALAN_KELOLA}${orangId}`)?.value;
+}
+
+function bacaBukti(cookie: Pembaca): string[] {
+  return cookie
+    .getAll()
+    .filter(({ name }) => name.startsWith(AWALAN_KELOLA))
+    .map(({ value }) => value)
+    .filter(kelolaValid)
+    .map(hashToken);
 }
 
 export function bacaAksesTongkrongan(
   token: string,
   cookie: Pembaca,
 ): AksesTongkrongan {
-  return {
-    token,
-    bukti: cookie
-      .getAll()
-      .filter(({ name }) => name.startsWith(`${COOKIE_KELOLA}_`))
-      .map(({ value }) => value)
-      .filter(tokenValid)
-      .map(hashToken),
-  };
+  return { token, bukti: bacaBukti(cookie) };
 }
 
 export function bacaAkses(token: string, cookie: Pembaca): Akses {
   return {
     token,
-    kelola: cookie.get(COOKIE_KELOLA)?.value,
+    bukti: bacaBukti(cookie),
     sayaId: cookie.get(COOKIE_SAYA)?.value || undefined,
   };
 }

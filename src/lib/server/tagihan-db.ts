@@ -8,10 +8,16 @@ import {
   type Potret,
 } from "../tagihan";
 import { database } from "./supabase";
-import { buatToken, cocokHash, hashToken, tokenValid } from "./token";
+import {
+  buatKelola,
+  buatToken,
+  hashToken,
+  kelolaValid,
+  tokenValid,
+} from "./token";
 
-/** Token dari link dan cookie di browser pengirim. */
-export type Akses = { token: string; kelola?: string; sayaId?: string };
+/** Token dari link, dan hash link kelola serta nama dari cookie pengirim. */
+export type Akses = { token: string; bukti?: string[]; sayaId?: string };
 
 export type KodeGalat =
   | "tidak-ada"
@@ -37,7 +43,16 @@ const kodeDatabase: Record<string, KodeGalat> = {
   MR423: "sudah-dilunasi",
 };
 
-type Mentah = DataTagihan & { versi: number; kanal: string; hashKelola: string };
+type Mentah = DataTagihan & {
+  versi: number;
+  kanal: string;
+  /** Milik pembayar. `null` kalau link kelolanya sudah dimatikan. */
+  hashKelola: string | null;
+};
+
+function membawaKelola(bukti: string[] = [], hash: string | null): boolean {
+  return hash !== null && bukti.includes(hash);
+}
 
 export async function panggil<T>(fungsi: string, isi: object): Promise<T> {
   const { data, error } = await database().rpc(fungsi, isi);
@@ -58,9 +73,9 @@ async function baca(token: string): Promise<Mentah> {
 /** Hash kelola tidak pernah ikut keluar, dan teman hanya mendapat datanya sendiri. */
 function saring(
   { versi, kanal, hashKelola, ...data }: Mentah,
-  { kelola, sayaId }: Akses,
+  { bukti, sayaId }: Akses,
 ): Potret {
-  return cocokHash(kelola, hashKelola)
+  return membawaKelola(bukti, hashKelola)
     ? { versi, kanal, peran: "pembayar", data }
     : { versi, kanal, peran: "teman", data: untukTeman(data, sayaId) };
 }
@@ -75,7 +90,7 @@ export async function buatTagihan(baru: {
   infoBayar: string;
 }): Promise<{ token: string; kelola: string }> {
   const token = buatToken();
-  const kelola = buatToken();
+  const kelola = buatKelola();
   await panggil("buat_tagihan", {
     p_nama: baru.nama,
     p_total: baru.total,
@@ -88,17 +103,18 @@ export async function buatTagihan(baru: {
 }
 
 export type AksesKelola = {
-  /** Token link teman. */
-  token: string;
+  orangId: string;
+  pembayar: string;
   /** Token link tongkrongan. */
   tongkrongan: string;
-  pembayarId: string;
+  namaTongkrongan: string;
 };
 
+/** Hanya membaca, tidak mengaktifkan apa pun. */
 export async function aksesDariKelola(
   kelola: string | undefined,
 ): Promise<AksesKelola | null> {
-  if (!tokenValid(kelola)) return null;
+  if (!kelolaValid(kelola)) return null;
   return panggil<AksesKelola | null>("akses_dari_kelola", {
     p_hash_kelola: hashToken(kelola),
   });
@@ -139,7 +155,7 @@ export async function jalankan(
 ): Promise<{ potret: Potret; sayaId?: string } | null> {
   const { token } = akses;
   const awal = await baca(token);
-  const pengelola = cocokHash(akses.kelola, awal.hashKelola);
+  const pengelola = membawaKelola(akses.bukti, awal.hashKelola);
   const p_token = token;
   const p_hash_kelola = pengelola ? awal.hashKelola : "";
 

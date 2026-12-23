@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { LayarMemuat } from "@/components/layar-memuat";
 import { LayarTongkrongan } from "@/components/layar-tongkrongan";
-import { TanpaTagihan } from "@/components/tanpa-tagihan";
+import { TanpaTongkrongan } from "@/components/tanpa-tagihan";
 import { bacaHalaman } from "./baca";
 
 export const metadata: Metadata = {
@@ -21,6 +21,6 @@ export default function HalamanTongkrongan({ params }: PageProps<"/g/[token]">) 
 async function Isi({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const potret = await bacaHalaman(token);
-  if (!potret) return <TanpaTagihan judul="Tongkrongan tidak ditemukan" />;
-  return <LayarTongkrongan token={token} awal={potret} />;
+  if (!potret) return <TanpaTongkrongan />;
+  return <LayarTongkrongan key={token} token={token} awal={potret} />;
 }

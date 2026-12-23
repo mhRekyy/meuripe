@@ -55,3 +55,7 @@ export function TautanTombol({
 }: ComponentProps<typeof Link> & Jenis) {
   return <Link className={kelas(jenis, className)} {...props} />;
 }
+
+/** Aksi pelengkap berbentuk teks. */
+export const tautanTeks =
+  "tekan flex min-h-sentuh items-center self-start pr-4 font-semibold underline underline-offset-4";

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { FormTagihan } from "@/app/buat/form-tagihan";
 import { Kepala } from "@/components/kepala";
 import { LayarMemuat } from "@/components/layar-memuat";
-import { TanpaTagihan } from "@/components/tanpa-tagihan";
+import { TanpaTongkrongan } from "@/components/tanpa-tagihan";
 import { bacaHalaman } from "../baca";
 
 export const metadata: Metadata = {
@@ -24,7 +24,7 @@ export default function BuatDiTongkrongan({
 async function Isi({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const potret = await bacaHalaman(token);
-  if (!potret) return <TanpaTagihan judul="Tongkrongan tidak ditemukan" />;
+  if (!potret) return <TanpaTongkrongan />;
   const { orang, saya, pernahBayar } = potret.data;
   return (
     <main className="mx-auto flex w-full max-w-[36rem] flex-1 flex-col px-sisi">

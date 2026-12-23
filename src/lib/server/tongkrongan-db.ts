@@ -4,29 +4,32 @@ import {
   type IsiTongkrongan,
   type PerintahSaldo,
   type PotretTongkrongan,
-  type TagihanTongkrongan,
 } from "../tongkrongan";
-import { GalatTagihan, panggil, type AksesKelola } from "./tagihan-db";
-import { buatToken, hashToken, tokenValid } from "./token";
+import { GalatTagihan, panggil } from "./tagihan-db";
+import { buatKelola, buatToken, hashToken, tokenValid } from "./token";
 
 /** Token dari link tongkrongan, dan hash akses kelola yang dibawa browser. */
 export type AksesTongkrongan = { token: string; bukti: string[] };
 
-type Mentah = Omit<IsiTongkrongan, "tagihan"> & {
+type Mentah = Omit<IsiTongkrongan, "pengelola"> & {
   versi: number;
   kanal: string;
-  tagihan: (TagihanTongkrongan & { hashKelola: string })[];
+  pengelola: { id: string; hashKelola: string }[];
 };
 
 /** Hash kelola berhenti di sini, yang keluar hanya id orang yang terbukti. */
 function saring(
-  { versi, kanal, ...isi }: Mentah,
+  { versi, kanal, pengelola, ...isi }: Mentah,
   bukti: string[],
 ): PotretTongkrongan {
-  const saya = isi.tagihan
-    .filter((t) => bukti.includes(t.hashKelola))
-    .map((t) => t.pembayarId);
-  return { versi, kanal, data: susunTongkrongan(isi, [...new Set(saya)]) };
+  const saya = pengelola
+    .filter((o) => bukti.includes(o.hashKelola))
+    .map((o) => o.id);
+  const data = susunTongkrongan(
+    { ...isi, pengelola: pengelola.map((o) => o.id) },
+    saya,
+  );
+  return { versi, kanal, data };
 }
 
 export async function bacaTongkrongan({
@@ -40,14 +43,18 @@ export async function bacaTongkrongan({
   return saring(mentah, bukti);
 }
 
+/** `kelola` hanya terisi untuk yang baru pertama kali bayarin. */
 export async function tambahTagihan(
   { token: tongkrongan, bukti }: AksesTongkrongan,
   baru: { nama: string; total: number; infoBayar: string },
-): Promise<{ kelola: string; akses: AksesKelola }> {
+): Promise<{ token: string; pembayarId: string; kelola: string | null }> {
   if (!tokenValid(tongkrongan)) throw new GalatTagihan("tidak-ada");
   const token = buatToken();
-  const kelola = buatToken();
-  const pembayarId = await panggil<string>("tambah_tagihan", {
+  const kelola = buatKelola();
+  const { pembayarId, kelolaBaru } = await panggil<{
+    pembayarId: string;
+    kelolaBaru: boolean;
+  }>("tambah_tagihan", {
     p_token: tongkrongan,
     p_nama: baru.nama,
     p_total: baru.total,
@@ -56,7 +63,38 @@ export async function tambahTagihan(
     p_hash_kelola: hashToken(kelola),
     p_bukti: bukti,
   });
-  return { kelola, akses: { token, tongkrongan, pembayarId } };
+  return { token, pembayarId, kelola: kelolaBaru ? kelola : null };
+}
+
+/** Semua link kelola lama orang ini langsung mati. */
+export async function gantiKelola(
+  { token, bukti }: AksesTongkrongan,
+  orang: string,
+): Promise<string> {
+  if (!tokenValid(token)) throw new GalatTagihan("tidak-ada");
+  const kelola = buatKelola();
+  await panggil("ganti_kelola", {
+    p_token: token,
+    p_orang: orang,
+    p_bukti: bukti,
+    p_hash_baru: hashToken(kelola),
+  });
+  return kelola;
+}
+
+/** Link tongkrongan dan semua link temannya langsung mati. */
+export async function gantiLinkTongkrongan({
+  token,
+  bukti,
+}: AksesTongkrongan): Promise<string> {
+  if (!tokenValid(token)) throw new GalatTagihan("tidak-ada");
+  const baru = buatToken();
+  await panggil("ganti_link_tongkrongan", {
+    p_token: token,
+    p_bukti: bukti,
+    p_token_baru: baru,
+  });
+  return baru;
 }
 
 const PERCOBAAN = 5;
@@ -67,6 +105,24 @@ async function cobaJalankan(
   p: Exclude<PerintahSaldo, { jenis: "batalkan" }>,
 ): Promise<Mentah> {
   const { versi, data } = await bacaTongkrongan({ token, bukti });
+  if (p.jenis === "setujui-impas") {
+    const impas = data.saldo.find(
+      (s) =>
+        s.nominal === 0 &&
+        [s.dari, s.ke].includes(p.orang) &&
+        [s.dari, s.ke].includes(p.lawan),
+    );
+    if (!impas || p.orang === p.lawan) throw new GalatTagihan("berubah");
+    if (impas.terhalang) throw new GalatTagihan("terhalang");
+    return panggil<Mentah>("setujui_impas", {
+      p_token: token,
+      p_orang: p.orang,
+      p_lawan: p.lawan,
+      p_bukti: bukti,
+      p_rincian: impas.rincian,
+      p_versi: versi,
+    });
+  }
   const saldo = data.saldo.find((s) =>
     p.jenis === "tandai"
       ? s.dari === p.dari && s.ke === p.ke
@@ -101,6 +157,7 @@ export async function jalankanSaldo(
     const mentah = await panggil<Mentah>("batalkan_saldo", {
       p_token: akses.token,
       p_id: p.id,
+      p_bukti: akses.bukti,
     });
     return saring(mentah, akses.bukti);
   }

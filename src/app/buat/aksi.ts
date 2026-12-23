@@ -9,8 +9,11 @@ import {
 } from "@/lib/server/tagihan-db";
 import { tambahTagihan } from "@/lib/server/tongkrongan-db";
 import { skemaTagihanBaru } from "@/lib/server/validasi";
+import type { TongkronganTerakhir } from "@/lib/terakhir";
 
-export type HasilBuat = { token: string } | { galat: "perlu-bukti" | "gagal" };
+export type HasilBuat =
+  | { token: string; tongkrongan?: TongkronganTerakhir }
+  | { galat: "perlu-bukti" | "gagal" };
 
 /** Tanpa token tongkrongan, tagihannya membuka tongkrongan baru. */
 export async function buat(
@@ -22,17 +25,21 @@ export async function buat(
   const cookie = await cookies();
   try {
     if (tongkrongan !== undefined) {
-      const { kelola, akses } = await tambahTagihan(
+      const { token, pembayarId, kelola } = await tambahTagihan(
         bacaAksesTongkrongan(String(tongkrongan), cookie),
         baru.data,
       );
-      simpanKelola(cookie, kelola, akses);
-      return { token: akses.token };
+      if (kelola) simpanKelola(cookie, pembayarId, kelola);
+      return { token };
     }
     const { token, kelola } = await buatTagihan(baru.data);
     const akses = await aksesDariKelola(kelola);
-    if (akses) simpanKelola(cookie, kelola, akses);
-    return { token };
+    if (!akses) return { token };
+    simpanKelola(cookie, akses.orangId, kelola);
+    return {
+      token,
+      tongkrongan: { token: akses.tongkrongan, nama: akses.namaTongkrongan },
+    };
   } catch (e) {
     if (e instanceof GalatTagihan && e.kode === "tidak-boleh") {
       return { galat: "perlu-bukti" };
