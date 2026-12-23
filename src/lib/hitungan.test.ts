@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   hitungBagianPesanan,
+  hitungSaldo,
   hitungSelisih,
   hitungStatusBayar,
   hitungTotalPesanan,
@@ -289,5 +290,53 @@ describe("status bayar", () => {
         RangeError,
       );
     }
+  });
+});
+
+describe("saldo tongkrongan", () => {
+  const budiKeAndi = { tagihanId: "t1", dari: "budi", ke: "andi", nominal: 23_000 };
+  const andiKeBudi = { tagihanId: "t2", dari: "andi", ke: "budi", nominal: 15_000 };
+
+  test("contoh wajib: 23.000 dan 15.000 menjadi Budi berutang 8.000 ke Andi", () => {
+    const hasil = [
+      { dari: "budi", ke: "andi", nominal: 8_000, rincian: [budiKeAndi, andiKeBudi] },
+    ];
+    expect(hitungSaldo([budiKeAndi, andiKeBudi])).toEqual(hasil);
+    // Urutan tagihan tidak mengubah siapa yang berutang.
+    expect(hitungSaldo([andiKeBudi, budiKeAndi])).toMatchObject([
+      { dari: "budi", ke: "andi", nominal: 8_000 },
+    ]);
+  });
+
+  test("beberapa tagihan dijumlahkan, dan tiap pasangan dihitung terpisah", () => {
+    const saldo = hitungSaldo([
+      budiKeAndi,
+      andiKeBudi,
+      { tagihanId: "t3", dari: "budi", ke: "andi", nominal: 1_000 },
+      { tagihanId: "t1", dari: "citra", ke: "andi", nominal: 5_000 },
+      { tagihanId: "t2", dari: "citra", ke: "budi", nominal: 7_000 },
+    ]);
+    expect(saldo.map(({ dari, ke, nominal }) => [dari, ke, nominal])).toEqual([
+      ["budi", "andi", 9_000],
+      ["citra", "andi", 5_000],
+      ["citra", "budi", 7_000],
+    ]);
+  });
+
+  test("impas tetap punya rincian, dan utang Rp0 diabaikan", () => {
+    const [saldo] = hitungSaldo([budiKeAndi, { ...andiKeBudi, nominal: 23_000 }]);
+    expect(saldo.nominal).toBe(0);
+    expect(saldo.rincian).toHaveLength(2);
+    expect(hitungSaldo([{ ...budiKeAndi, nominal: 0 }])).toEqual([]);
+    expect(hitungSaldo([])).toEqual([]);
+  });
+
+  test("data asal tidak diubah, nominal rusak dan utang ke diri sendiri ditolak", () => {
+    const utang = [budiKeAndi, andiKeBudi].map((u) => Object.freeze({ ...u }));
+    hitungSaldo(Object.freeze(utang) as typeof utang);
+    for (const nominal of [-1, 0.5, NaN]) {
+      expect(() => hitungSaldo([{ ...budiKeAndi, nominal }])).toThrow(RangeError);
+    }
+    expect(() => hitungSaldo([{ ...budiKeAndi, ke: "budi" }])).toThrow(RangeError);
   });
 });

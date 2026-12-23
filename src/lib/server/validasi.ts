@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { JUMLAH_MAKSIMAL, type Perintah } from "../tagihan";
+import type { PerintahSaldo } from "../tongkrongan";
 
 const NOMINAL_MAKSIMAL = 9_999_999_999;
 
@@ -53,6 +54,22 @@ export const skemaPerintah: z.ZodType<Perintah> = z.discriminatedUnion(
     z.strictObject({ jenis: z.literal("hapus") }),
   ],
 );
+
+export const skemaPerintahSaldo: z.ZodType<PerintahSaldo> =
+  z.discriminatedUnion("jenis", [
+    z.strictObject({
+      jenis: z.literal("tandai"),
+      dari: id,
+      ke: id,
+      nominal: z.int().min(1),
+    }),
+    z.strictObject({ jenis: z.literal("batalkan"), id }),
+    z.strictObject({
+      jenis: z.literal("konfirmasi"),
+      id,
+      nominal: z.int().min(1),
+    }),
+  ]);
 
 export const skemaTagihanBaru = z.strictObject({
   nama,

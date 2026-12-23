@@ -26,9 +26,10 @@ const tagihanKosong = (totalDibayar: number): DataTagihan => ({
   totalDibayar,
   infoBayar: "BCA 123",
   pembayarId: andi,
-  orang: [{ id: andi, nama: "Andi", isi: {}, ditandai: 0, dikonfirmasi: 0 }],
+  orang: [{ id: andi, nama: "Andi", isi: {}, ditandai: 0, dikonfirmasi: 0, lewatSaldo: 0 }],
   menu,
   cara: null,
+  kenalan: [],
 });
 
 const tambahOrang = (s: DataTagihan, id: string, nama: string) =>
@@ -168,7 +169,7 @@ test("teman hanya menerima urusannya sendiri", () => {
   expect(ringkasSaya(data)).toEqual(orang(penuh, budi));
   expect(data.teman.map((t) => t.nama)).toEqual(["Budi", "Citra", "Dimas"]);
   expect(Object.keys(data).sort()).toEqual(
-    ["infoBayar", "menu", "pembayar", "saya", "teman"].sort(),
+    ["infoBayar", "kenalan", "menu", "pembayar", "saya", "teman"].sort(),
   );
   expect(Object.keys(data.teman[0]).sort()).toEqual(["id", "nama"]);
   expect(JSON.stringify(data)).not.toContain("87000");

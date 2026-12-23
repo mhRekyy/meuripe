@@ -5,7 +5,7 @@ import { useState } from "react";
 import { gerak } from "@/lib/gerak";
 import { idBaru } from "@/lib/id-baru";
 import { useToko } from "@/lib/pakai-tagihan";
-import type { DataTagihan, Ringkasan } from "@/lib/tagihan";
+import { cariKenalan, type DataTagihan, type Ringkasan } from "@/lib/tagihan";
 import { AngkaRupiah } from "./angka-rupiah";
 import { BilahAksi } from "./bilah-aksi";
 import { DaftarPesanan } from "./daftar-pesanan";
@@ -35,6 +35,11 @@ export function IsiPesanan({
     ringkasan.orang.find(({ id }) => id === aktifId) ??
     ringkasan.orang.find(({ pembayar }) => pembayar)!;
   const isi = tagihan.orang.find(({ id }) => id === orang.id)!.isi;
+  function tambah(id: string, nama: string) {
+    toko.kirim({ jenis: "tambah-orang", id, nama });
+    toko.pilihOrang(id);
+    setBuka(false);
+  }
   const totalPesanan = orang.nominal - orang.tambahan;
 
   return (
@@ -93,17 +98,32 @@ export function IsiPesanan({
       </BilahAksi>
 
       <Panel judul="Siapa lagi?" buka={buka} onTutup={() => setBuka(false)}>
+        {tagihan.kenalan.length > 0 && (
+          <div
+            className="mb-6 flex flex-wrap gap-2"
+            role="group"
+            aria-label="Teman tongkrongan"
+          >
+            {tagihan.kenalan.map(({ id, nama }) => (
+              <button
+                key={id}
+                type="button"
+                className={`${pil} truncate border border-garis-input`}
+                onClick={() => tambah(id, nama)}
+              >
+                {nama}
+              </button>
+            ))}
+          </div>
+        )}
         <FormNama
           key={bukaan}
           terpakai={tagihan.orang.map((o) => o.nama)}
           label="Nama teman"
           tombol="Tambah nama"
-          onNama={(nama) => {
-            const id = idBaru();
-            toko.kirim({ jenis: "tambah-orang", id, nama });
-            toko.pilihOrang(id);
-            setBuka(false);
-          }}
+          onNama={(nama) =>
+            tambah(cariKenalan(tagihan.kenalan, nama)?.id ?? idBaru(), nama)
+          }
         />
       </Panel>
     </>

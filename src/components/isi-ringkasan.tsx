@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useState, useSyncExternalStore } from "react";
+import { useAsal } from "@/lib/asal";
 import { gerak } from "@/lib/gerak";
 import type { CaraPenyelesaian } from "@/lib/hitungan";
 import { formatRupiah } from "@/lib/rupiah";
@@ -13,6 +14,7 @@ import {
   type RingkasanOrang,
 } from "@/lib/tagihan";
 import { linkWhatsApp, pesanAjakan } from "@/lib/whatsapp";
+import { AksiKecil } from "./aksi-kecil";
 import { AngkaRupiah } from "./angka-rupiah";
 import { BilahAksi } from "./bilah-aksi";
 import { BlokSelisih } from "./blok-selisih";
@@ -20,22 +22,13 @@ import { Ikon } from "./ikon";
 import { Kepala } from "./kepala";
 import { Panel } from "./panel";
 import { pindahLayar } from "./tautan-layar";
-import { TautanTombol, Tombol, TombolLayar, TombolLuar } from "./tombol";
+import { Tombol, TombolLayar, TombolLuar } from "./tombol";
 
 /** Sama dengan breakpoint `lg`, saat isi pesanan dan ringkasan berdampingan. */
 const LAYAR_LEBAR = "(width >= 64rem)";
 
 const tautanTeks =
   "tekan flex min-h-sentuh items-center self-start pr-4 font-semibold underline underline-offset-4";
-
-/** Asal alamat hanya diketahui di browser. */
-function useAsal(): string {
-  return useSyncExternalStore(
-    () => () => {},
-    () => location.origin,
-    () => "",
-  );
-}
 
 function useLayarLebar(): boolean {
   return useSyncExternalStore(
@@ -147,8 +140,15 @@ export function IsiRingkasan({
         </p>
       )}
 
+      {/* Tautan biasa: alamat tongkrongan baru diketahui lewat server. */}
+      <a href={`/t/${token}/tongkrongan`} className={tautanTeks}>
+        Lihat saldo tongkrongan
+      </a>
+
       <Detail tagihan={tagihan} orang={orang} />
-      <KelolaTagihan />
+      <KelolaTagihan
+        sudahDilunasi={orang.some(({ lewatSaldo }) => lewatSaldo > 0)}
+      />
 
       <Panel
         judul={`${formatRupiah(selisih.nominal)} mau diapain?`}
@@ -208,9 +208,13 @@ function AksiUtama({
   if (semuaLunas) {
     return (
       <BilahAksi className={posisi}>
-        <TautanTombol href="/buat" className="w-full">
+        <TombolLuar
+          target="_self"
+          href={`/t/${token}/tongkrongan?ke=buat`}
+          className="w-full"
+        >
           Buat tagihan baru
-        </TautanTombol>
+        </TombolLuar>
       </BilahAksi>
     );
   }
@@ -276,7 +280,7 @@ function Status({
           }}
         />
       </svg>
-      Lunas
+      {orang.lewatSaldo > 0 ? "Lunas lewat saldo" : "Lunas"}
       {kelebihan > 0 && `, lebih ${formatRupiah(kelebihan)}`}
     </span>
   );
@@ -373,29 +377,6 @@ function BarisOrang({
   );
 }
 
-function AksiKecil({
-  label,
-  untuk,
-  polos = false,
-  onClick,
-}: {
-  label: string;
-  untuk: string;
-  polos?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className={`tekan min-h-sentuh rounded-tombol px-4 font-semibold ${polos ? "underline underline-offset-4" : "border border-garis-input"}`}
-      onClick={onClick}
-      aria-label={`${label}, ${untuk}`}
-    >
-      {label}
-    </button>
-  );
-}
-
 function Detail({
   tagihan,
   orang,
@@ -469,7 +450,7 @@ function Detail({
 }
 
 /** Hal yang jarang dipakai: menyimpan akses kelola dan menghapus tagihan. */
-function KelolaTagihan() {
+function KelolaTagihan({ sudahDilunasi }: { sudahDilunasi: boolean }) {
   const { token, toko } = useToko();
   const [hapus, setHapus] = useState(false);
   return (
@@ -489,13 +470,19 @@ function KelolaTagihan() {
       >
         Kirim link kelola ke WhatsApp sendiri
       </a>
-      <button
-        type="button"
-        className={`${tautanTeks} text-error`}
-        onClick={() => setHapus(true)}
-      >
-        Hapus tagihan
-      </button>
+      {sudahDilunasi ? (
+        <p className="mt-2 text-kecil text-sekunder">
+          Tagihan ini tidak bisa dihapus karena sudah masuk pelunasan saldo.
+        </p>
+      ) : (
+        <button
+          type="button"
+          className={`${tautanTeks} text-error`}
+          onClick={() => setHapus(true)}
+        >
+          Hapus tagihan
+        </button>
+      )}
       <Panel
         judul="Hapus tagihan ini?"
         buka={hapus}

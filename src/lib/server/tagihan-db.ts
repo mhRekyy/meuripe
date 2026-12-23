@@ -1,5 +1,6 @@
 import "server-only";
 import {
+  namaSudahAda,
   ringkas,
   untukTeman,
   type DataTagihan,
@@ -17,7 +18,9 @@ export type KodeGalat =
   | "tidak-boleh"
   | "nama-ada"
   | "berubah"
-  | "terlalu-banyak";
+  | "terlalu-banyak"
+  | "sudah-dilunasi"
+  | "terhalang";
 
 export class GalatTagihan extends Error {
   constructor(readonly kode: KodeGalat) {
@@ -31,11 +34,12 @@ const kodeDatabase: Record<string, KodeGalat> = {
   MR409: "nama-ada",
   MR412: "berubah",
   MR422: "terlalu-banyak",
+  MR423: "sudah-dilunasi",
 };
 
 type Mentah = DataTagihan & { versi: number; kanal: string; hashKelola: string };
 
-async function panggil<T>(fungsi: string, isi: object): Promise<T> {
+export async function panggil<T>(fungsi: string, isi: object): Promise<T> {
   const { data, error } = await database().rpc(fungsi, isi);
   if (!error) return data as T;
   const kode = kodeDatabase[error.code];
@@ -83,9 +87,19 @@ export async function buatTagihan(baru: {
   return { token, kelola };
 }
 
-export async function tokenDariKelola(kelola: string): Promise<string | null> {
+export type AksesKelola = {
+  /** Token link teman. */
+  token: string;
+  /** Token link tongkrongan. */
+  tongkrongan: string;
+  pembayarId: string;
+};
+
+export async function aksesDariKelola(
+  kelola: string | undefined,
+): Promise<AksesKelola | null> {
   if (!tokenValid(kelola)) return null;
-  return panggil<string | null>("token_dari_kelola", {
+  return panggil<AksesKelola | null>("akses_dari_kelola", {
     p_hash_kelola: hashToken(kelola),
   });
 }
@@ -163,7 +177,9 @@ export async function jalankan(
         p_id: p.id,
         p_nama: p.nama,
       });
-      return selesai(mentah, pengelola ? akses.sayaId : p.id);
+      // Anggota lama memakai id yang sudah ada, bukan id baru dari browser.
+      const id = mentah.orang.find((o) => namaSudahAda([o.nama], p.nama))?.id;
+      return selesai(mentah, pengelola ? akses.sayaId : id);
     }
     case "tambah-menu":
       return selesai(

@@ -123,21 +123,26 @@ export function hitungStatusBayar({
   utang,
   ditandai,
   dikonfirmasi,
+  lewatSaldo = 0,
 }: {
   utang: number;
   /** Ditandai "sudah ganti" oleh teman, tetapi belum dikonfirmasi pembayar. */
   ditandai: number;
   /** Sudah dikonfirmasi pembayar. */
   dikonfirmasi: number;
+  /** Sudah dikonfirmasi lewat pelunasan saldo tongkrongan. */
+  lewatSaldo?: number;
 }): RincianStatusBayar {
   pastikanRupiah(utang, "Utang");
   pastikanRupiah(ditandai, "Nominal yang ditandai");
   pastikanRupiah(dikonfirmasi, "Nominal yang dikonfirmasi");
+  pastikanRupiah(lewatSaldo, "Nominal lewat saldo");
 
+  const terbayar = jumlahkan([dikonfirmasi, lewatSaldo]);
   return {
-    status: tentukanStatus(utang, ditandai, dikonfirmasi),
-    kekurangan: Math.max(0, utang - dikonfirmasi),
-    kelebihan: Math.max(0, dikonfirmasi - utang),
+    status: tentukanStatus(utang, ditandai, terbayar),
+    kekurangan: Math.max(0, utang - terbayar),
+    kelebihan: Math.max(0, terbayar - utang),
   };
 }
 
@@ -150,6 +155,46 @@ function tentukanStatus(
   if (ditandai > 0) return "menunggu-konfirmasi";
   if (utang === 0) return null;
   return dikonfirmasi > 0 ? "kurang-bayar" : "belum-bayar";
+}
+
+/** Sisa utang satu orang ke pembayar di satu tagihan. */
+export type UtangTagihan = {
+  tagihanId: string;
+  dari: string;
+  ke: string;
+  nominal: number;
+};
+
+/** Utang bersih antara dua orang. Nominal 0 berarti impas. */
+export type Saldo = {
+  dari: string;
+  ke: string;
+  nominal: number;
+  /** Utang asal dari kedua arah. */
+  rincian: UtangTagihan[];
+};
+
+/** Menjumlahkan utang dua arah tiap pasangan, lalu mengurangkannya. */
+export function hitungSaldo(utang: UtangTagihan[]): Saldo[] {
+  const pasangan = new Map<string, UtangTagihan[]>();
+  for (const u of utang) {
+    pastikanRupiah(u.nominal, "Utang");
+    if (u.dari === u.ke) {
+      throw new RangeError(`"${u.dari}" tidak bisa berutang ke dirinya sendiri`);
+    }
+    if (u.nominal === 0) continue;
+    const kunci = JSON.stringify([u.dari, u.ke].sort());
+    pasangan.set(kunci, [...(pasangan.get(kunci) ?? []), u]);
+  }
+  return [...pasangan.values()].map((rincian) => {
+    const { dari, ke } = rincian[0];
+    const total = (id: string) =>
+      jumlahkan(rincian.filter((u) => u.dari === id).map((u) => u.nominal));
+    const bersih = total(dari) - total(ke);
+    return bersih >= 0
+      ? { dari, ke, nominal: bersih, rincian }
+      : { dari: ke, ke: dari, nominal: -bersih, rincian };
+  });
 }
 
 function pastikanTagihan({ totalDibayar, pembayarId, orang }: Tagihan): void {

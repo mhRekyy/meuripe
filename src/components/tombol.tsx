@@ -33,12 +33,16 @@ export function TombolLayar({
 }
 
 /** Ke luar aplikasi, misalnya WhatsApp. */
-export function TombolLuar({ className = "", ...props }: ComponentProps<"a">) {
+export function TombolLuar({
+  jenis = "utama",
+  className = "",
+  ...props
+}: ComponentProps<"a"> & Jenis) {
   return (
     <a
       target="_blank"
       rel="noreferrer"
-      className={kelas("utama", className)}
+      className={kelas(jenis, className)}
       {...props}
     />
   );

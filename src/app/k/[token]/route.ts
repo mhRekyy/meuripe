@@ -1,11 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import {
-  asalAlamat,
-  COOKIE_KELOLA,
-  setelanCookie,
-} from "@/lib/server/cookie";
-import { tokenDariKelola } from "@/lib/server/tagihan-db";
+import { asalAlamat, simpanKelola } from "@/lib/server/cookie";
+import { aksesDariKelola } from "@/lib/server/tagihan-db";
 
 /**
  * Menukar link kelola dengan cookie, lalu pindah ke link teman. Alamat yang
@@ -16,11 +12,14 @@ export async function GET(
   { params }: RouteContext<"/k/[token]">,
 ) {
   const { token: kelola } = await params;
-  const token = await tokenDariKelola(kelola);
+  const akses = await aksesDariKelola(kelola);
   // Tagihan yang tidak ada memakai layar yang sama dengan link salah.
-  const tujuan = new URL(`/t/${token ?? "tidak-ada"}`, asalAlamat(request));
+  const tujuan = new URL(
+    `/t/${akses?.token ?? "tidak-ada"}`,
+    asalAlamat(request),
+  );
   const jawaban = NextResponse.redirect(tujuan, 303);
   jawaban.headers.set("Cache-Control", "no-store");
-  if (token) jawaban.cookies.set(COOKIE_KELOLA, kelola, setelanCookie(token));
+  if (akses) simpanKelola(jawaban.cookies, kelola, akses);
   return jawaban;
 }

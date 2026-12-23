@@ -8,7 +8,10 @@ const JEDA_SUSULAN_MS = 2_000;
  * Menerima sinyal perubahan dari Supabase Realtime. Sinyalnya hanya nomor versi;
  * isi tagihan selalu diambil lewat server memakai token.
  */
-export function sambungkan(kanal: string, toko: Toko): () => void {
+export function sambungkan(
+  kanal: string,
+  toko: Pick<Toko, "muat" | "sinyal">,
+): () => void {
   let berhenti = false;
   let putuskan = () => {};
   let susulan: ReturnType<typeof setTimeout> | undefined;

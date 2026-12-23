@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useMemo } from "react";
 import { KonteksTagihan, useTagihan } from "@/lib/pakai-tagihan";
 import { ringkas, type DataTagihan, type Potret } from "@/lib/tagihan";
+import { BilahGalat } from "./bilah-galat";
 import { IsiPesanan } from "./isi-pesanan";
 import { IsiRingkasan } from "./isi-ringkasan";
 import { LayarTeman } from "./layar-teman";
@@ -18,23 +19,7 @@ export function LayarLink({ token, awal }: { token: string; awal: Potret }) {
 
   return (
     <KonteksTagihan value={konteks}>
-      {galat && (
-        <div
-          role="alert"
-          className="sticky top-0 z-20 border-b border-garis bg-latar"
-        >
-          <div className="mx-auto flex max-w-[60rem] items-center justify-between gap-4 px-sisi py-2 text-kecil">
-            <p className="text-error">{galat}</p>
-            <button
-              type="button"
-              className="tekan min-h-sentuh shrink-0 font-semibold underline underline-offset-4"
-              onClick={toko.tutupGalat}
-            >
-              Tutup
-            </button>
-          </div>
-        </div>
-      )}
+      <BilahGalat galat={galat} onTutup={toko.tutupGalat} />
       {potret.peran === "pembayar" ? (
         <LayarPembayar tagihan={potret.data} aktifId={aktifId} />
       ) : (

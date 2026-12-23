@@ -8,8 +8,9 @@ import { gerak } from "@/lib/gerak";
 /** Makin besar, makin jauh dari beranda. */
 function kedalaman(jalur: string): number {
   if (jalur === "/") return 0;
-  if (jalur.endsWith("/ringkasan")) return 3;
-  return jalur.startsWith("/t/") ? 2 : 1;
+  if (jalur.endsWith("/ringkasan")) return 4;
+  if (jalur.startsWith("/t/")) return 3;
+  return jalur.startsWith("/g/") && jalur.endsWith("/buat") ? 2 : 1;
 }
 
 /** Layar masuk dari kanan saat maju dan dari kiri saat mundur. */

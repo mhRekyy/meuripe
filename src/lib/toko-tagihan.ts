@@ -31,6 +31,8 @@ const pesanGalat: Record<string, string> = {
   berubah: "Tagihannya baru saja berubah. Cek nominalnya, lalu coba lagi.",
   "tidak-boleh": "Hanya yang bayarin yang bisa mengubah ini.",
   "terlalu-banyak": "Tagihan ini sudah penuh.",
+  "sudah-dilunasi":
+    "Tagihan ini sudah masuk pelunasan saldo, jadi tidak bisa dihapus.",
 };
 const pesanGagal = "Belum tersimpan. Cek koneksimu, lalu coba lagi.";
 

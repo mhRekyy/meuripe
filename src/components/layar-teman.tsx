@@ -5,6 +5,7 @@ import { formatRupiah } from "@/lib/rupiah";
 import { idBaru } from "@/lib/id-baru";
 import { useToko } from "@/lib/pakai-tagihan";
 import {
+  cariKenalan,
   ringkasSaya,
   type DataTeman,
   type RingkasanOrang,
@@ -45,22 +46,38 @@ export function LayarTeman({ data }: { data: DataTeman }) {
   );
 }
 
-function PilihNama({ data: { pembayar, teman } }: { data: DataTeman }) {
+const pilihan =
+  "tekan min-h-tombol w-full rounded-tombol border border-garis-input px-4 py-3 text-left font-semibold wrap-anywhere";
+
+function PilihNama({ data: { pembayar, teman, kenalan } }: { data: DataTeman }) {
   const { toko } = useToko();
+  const gabung = (id: string, nama: string) =>
+    toko.kirim({ jenis: "tambah-orang", id, nama });
   return (
     <div className="pt-8 pb-sisi">
       <h1 className="font-judul text-judul font-bold">Kamu siapa?</h1>
       <p className="mt-2 mb-8 text-sekunder wrap-anywhere">
         {pembayar} sudah bayarin dulu. Isi pesananmu, ya.
       </p>
-      {teman.length > 0 && (
+      {teman.length + kenalan.length > 0 && (
         <ul className="mb-8 grid gap-3" aria-label="Pilih namamu">
           {teman.map(({ id, nama }) => (
             <li key={id}>
               <button
                 type="button"
-                className="tekan min-h-tombol w-full rounded-tombol border border-garis-input px-4 py-3 text-left font-semibold wrap-anywhere"
+                className={pilihan}
                 onClick={() => toko.kirim({ jenis: "pilih-nama", orangId: id })}
+              >
+                {nama}
+              </button>
+            </li>
+          ))}
+          {kenalan.map(({ id, nama }) => (
+            <li key={id}>
+              <button
+                type="button"
+                className={pilihan}
+                onClick={() => gabung(id, nama)}
               >
                 {nama}
               </button>
@@ -70,10 +87,10 @@ function PilihNama({ data: { pembayar, teman } }: { data: DataTeman }) {
       )}
       <FormNama
         terpakai={[pembayar, ...teman.map((t) => t.nama)]}
-        label={teman.length > 0 ? "Namamu belum ada?" : "Namamu"}
+        label={teman.length + kenalan.length > 0 ? "Namamu belum ada?" : "Namamu"}
         tombol="Isi pesanan"
         onNama={(nama) =>
-          toko.kirim({ jenis: "tambah-orang", id: idBaru(), nama })
+          gabung(cariKenalan(kenalan, nama)?.id ?? idBaru(), nama)
         }
       />
     </div>
@@ -137,7 +154,7 @@ function PesananSaya({
 }
 
 function AksiSaya({
-  saya: { id, status, kekurangan, kelebihan },
+  saya: { id, status, kekurangan, kelebihan, lewatSaldo },
   pembayar,
 }: {
   saya: RingkasanOrang;
@@ -190,7 +207,7 @@ function AksiSaya({
       return (
         <p className={`${kotak} gap-2 font-semibold text-lunas`} role="status">
           <Ikon nama="centang" />
-          Lunas
+          {lewatSaldo > 0 ? "Lunas lewat saldo" : "Lunas"}
           {kelebihan > 0 && `, lebih ${formatRupiah(kelebihan)}`}
         </p>
       );

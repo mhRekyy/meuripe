@@ -6,3 +6,7 @@ export function linkWhatsApp(pesan: string): string {
 export function pesanAjakan(pembayar: string, link: string): string {
   return `${pembayar} sudah bayarin dulu. Isi pesananmu di sini ya: ${link}`;
 }
+
+export function pesanTongkrongan(link: string): string {
+  return `Cek saldo dan tagihan tongkrongan kita di sini: ${link}`;
+}

@@ -22,6 +22,8 @@ export type OrangTagihan = {
   isi: Record<string, number>;
   ditandai: number;
   dikonfirmasi: number;
+  /** Sudah lunas lewat saldo tongkrongan, terpisah dari tagihan ini. */
+  lewatSaldo: number;
 };
 
 /** Seluruh isi tagihan. Hanya dikirim ke browser yang membawa akses kelola. */
@@ -32,6 +34,8 @@ export type DataTagihan = {
   orang: OrangTagihan[];
   menu: ItemMenu[];
   cara: CaraPenyelesaian | null;
+  /** Anggota tongkrongan yang belum ada di tagihan ini. */
+  kenalan: { id: string; nama: string }[];
 };
 
 /** Yang boleh dilihat teman: urusannya sendiri dan daftar nama untuk dipilih. */
@@ -39,6 +43,7 @@ export type DataTeman = {
   pembayar: string;
   infoBayar: string;
   teman: { id: string; nama: string }[];
+  kenalan: { id: string; nama: string }[];
   menu: ItemMenu[];
   saya: (OrangTagihan & { tambahan: number }) | null;
 };
@@ -70,13 +75,26 @@ export type Perintah =
 export const JUMLAH_MAKSIMAL = 99;
 
 function orangBaru(id: string, nama: string): OrangTagihan {
-  return { id, nama: nama.trim(), isi: {}, ditandai: 0, dikonfirmasi: 0 };
+  return {
+    id,
+    nama: nama.trim(),
+    isi: {},
+    ditandai: 0,
+    dikonfirmasi: 0,
+    lewatSaldo: 0,
+  };
 }
 
+const samakan = (teks: string) =>
+  teks.trim().replace(/\s+/g, " ").toLocaleLowerCase("id");
+
 export function namaSudahAda(terpakai: string[], nama: string): boolean {
-  const samakan = (teks: string) =>
-    teks.trim().replace(/\s+/g, " ").toLocaleLowerCase("id");
   return terpakai.some((n) => samakan(n) === samakan(nama));
+}
+
+/** Nama yang diketik bisa jadi anggota tongkrongan yang sudah punya id. */
+export function cariKenalan(kenalan: DataTagihan["kenalan"], nama: string) {
+  return kenalan.find((k) => samakan(k.nama) === samakan(nama));
 }
 
 function ubahIsi(orang: OrangTagihan, menuId: string, beda: number) {
@@ -121,6 +139,7 @@ export function terapkan(data: DataTagihan, p: Perintah): DataTagihan {
   return {
     ...data,
     orang,
+    kenalan: data.kenalan.filter(({ id }) => !orang.some((o) => o.id === id)),
     menu: terapkanKeMenu(data.menu, p),
     cara: p.jenis === "pilih-cara" ? p.cara : data.cara,
   };
@@ -132,6 +151,7 @@ export function terapkanTeman(data: DataTeman, p: Perintah): DataTeman {
     return {
       ...data,
       teman: [...data.teman, { id: saya.id, nama: saya.nama }],
+      kenalan: data.kenalan.filter(({ id }) => id !== saya.id),
       saya,
     };
   }
@@ -154,6 +174,7 @@ export type RingkasanOrang = RincianStatusBayar & {
   nominal: number;
   /** Bagian selisih yang ikut ditanggung. */
   tambahan: number;
+  lewatSaldo: number;
 };
 
 export type Ringkasan = {
@@ -222,10 +243,12 @@ export function ringkas(tagihan: DataTagihan): Ringkasan {
       pesanan: pesananOrang(tagihan.menu, o),
       nominal: tanggungan,
       tambahan: tanggungan - bagianPesanan[i].nominal,
+      lewatSaldo: o.lewatSaldo,
       ...hitungStatusBayar({
         utang: utang.get(o.id) ?? 0,
         ditandai: o.ditandai,
         dikonfirmasi: o.dikonfirmasi,
+        lewatSaldo: o.lewatSaldo,
       }),
     };
   });
@@ -257,6 +280,7 @@ export function untukTeman(
     pembayar: orang.find((o) => o.pembayar)!.nama,
     infoBayar: tagihan.infoBayar,
     teman: teman.map(({ id, nama }) => ({ id, nama })),
+    kenalan: tagihan.kenalan,
     menu: tagihan.menu,
     saya: saya && isi ? { ...isi, tambahan: saya.tambahan } : null,
   };
@@ -274,10 +298,12 @@ export function ringkasSaya({ menu, saya }: DataTeman): RingkasanOrang | null {
     pesanan,
     nominal,
     tambahan: saya.tambahan,
+    lewatSaldo: saya.lewatSaldo,
     ...hitungStatusBayar({
       utang: nominal,
       ditandai: saya.ditandai,
       dikonfirmasi: saya.dikonfirmasi,
+      lewatSaldo: saya.lewatSaldo,
     }),
   };
 }

@@ -8,9 +8,10 @@ const awal: DataTagihan = {
   totalDibayar: 50_000,
   infoBayar: "",
   pembayarId: "a",
-  orang: [{ id: "a", nama: "Andi", isi: {}, ditandai: 0, dikonfirmasi: 0 }],
+  orang: [{ id: "a", nama: "Andi", isi: {}, ditandai: 0, dikonfirmasi: 0, lewatSaldo: 0 }],
   menu: [{ id: "kopi", nama: "Kopi", harga: 5_000 }],
   cara: null,
+  kenalan: [],
 };
 
 /** Server tiruan yang baru menjawab saat diminta. */

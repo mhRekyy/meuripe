@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   headers: () => [
     {
       // Token ada di alamat, jadi jangan ikut terkirim ke situs lain atau diindeks.
-      source: "/:jalur(t|k)/:sisa*",
+      source: "/:jalur(t|k|g)/:sisa*",
       headers: [
         { key: "Referrer-Policy", value: "same-origin" },
         { key: "X-Robots-Tag", value: "noindex, nofollow" },

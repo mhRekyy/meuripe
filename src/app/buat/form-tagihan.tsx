@@ -7,14 +7,24 @@ import { KolomInput, KolomRupiah } from "@/components/kolom-input";
 import { Tombol } from "@/components/tombol";
 import { buat } from "./aksi";
 
-export function FormTagihan() {
+export function FormTagihan({
+  tongkrongan,
+  namaAwal = "",
+  pilihan = [],
+}: {
+  /** Token tongkrongan, kalau tagihannya masuk ke yang sudah ada. */
+  tongkrongan?: string;
+  namaAwal?: string;
+  /** Nama yang bisa dipilih dengan satu tap. */
+  pilihan?: string[];
+}) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
-  const [nama, setNama] = useState("");
+  const [nama, setNama] = useState(namaAwal);
   const [total, setTotal] = useState<number | null>(null);
   const [infoBayar, setInfoBayar] = useState("");
   const [diperiksa, setDiperiksa] = useState(false);
-  const [gagal, setGagal] = useState(false);
+  const [galat, setGalat] = useState<"perlu-bukti" | "gagal">();
   const [menyimpan, mulaiSimpan] = useTransition();
 
   const namaKosong = nama.trim() === "";
@@ -29,17 +39,34 @@ export function FormTagihan() {
       return;
     }
     if (menyimpan) return;
-    setGagal(false);
+    setGalat(undefined);
     mulaiSimpan(async () => {
-      const token = await buat({ nama, total, infoBayar }).catch(() => null);
-      if (token) router.push(`/t/${token}`);
-      else setGagal(true);
+      const hasil = await buat({ nama, total, infoBayar }, tongkrongan).catch(
+        () => ({ galat: "gagal" as const }),
+      );
+      if ("token" in hasil) router.push(`/t/${hasil.token}`);
+      else setGalat(hasil.galat);
     });
   }
 
   return (
     <form ref={form} onSubmit={kirim} noValidate className="flex flex-1 flex-col">
       <div className="grid gap-6">
+        {pilihan.length > 0 && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Pilih nama">
+            {pilihan.map((n) => (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={n === nama}
+                className={`tekan min-h-sentuh max-w-full truncate rounded-full border px-4 font-medium ${n === nama ? "border-teks bg-tekan font-semibold" : "border-garis"}`}
+                onClick={() => setNama(n)}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        )}
         <KolomInput
           name="nama"
           label="Nama pembayar"
@@ -69,9 +96,11 @@ export function FormTagihan() {
           value={infoBayar}
           onChange={({ target }) => setInfoBayar(target.value)}
         />
-        {gagal && (
+        {galat && (
           <p className="text-kecil text-error" role="alert">
-            Tagihannya belum tersimpan. Cek koneksimu, lalu coba lagi.
+            {galat === "perlu-bukti"
+              ? `${nama.trim()} sudah pernah bayarin. Buka link kelola miliknya di browser ini dulu, lalu coba lagi.`
+              : "Tagihannya belum tersimpan. Cek koneksimu, lalu coba lagi."}
           </p>
         )}
       </div>

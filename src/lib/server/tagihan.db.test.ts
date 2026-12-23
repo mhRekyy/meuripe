@@ -8,7 +8,7 @@ import {
   bacaTagihan,
   buatTagihan,
   jalankan,
-  tokenDariKelola,
+  aksesDariKelola,
   type Akses,
 } from "./tagihan-db";
 
@@ -92,6 +92,8 @@ describe("akses", () => {
       "tagihan_orang",
       "tagihan_menu",
       "pesanan",
+      "pelunasan",
+      "pelunasan_rincian",
     ]) {
       const { data, error } = await publik.from(tabel).select("*");
       expect(data, tabel).toBeNull();
@@ -101,7 +103,9 @@ describe("akses", () => {
     expect(tulis.error?.code).toBe("42501");
     for (const [fungsi, isi] of [
       ["baca_tagihan", { p_token: token }],
-      ["token_dari_kelola", { p_hash_kelola: "x" }],
+      ["akses_dari_kelola", { p_hash_kelola: "x" }],
+      ["baca_tongkrongan", { p_token: token }],
+      ["konfirmasi_saldo", { p_token: token, p_id: randomUUID(), p_bukti: [], p_versi: 1 }],
       ["hapus_tagihan", { p_token: token, p_hash_kelola: "x" }],
     ] as const) {
       const { data, error } = await publik.rpc(fungsi, isi);
@@ -121,8 +125,8 @@ describe("akses", () => {
     for (const token of ["x".repeat(32), "", "' or 1=1", t.kelola]) {
       await expect(bacaTagihan({ token })).rejects.toThrow("tidak-ada");
     }
-    expect(await tokenDariKelola(t.kelola)).toBe(t.token);
-    expect(await tokenDariKelola(t.token)).toBeNull();
+    expect((await aksesDariKelola(t.kelola))?.token).toBe(t.token);
+    expect(await aksesDariKelola(t.token)).toBeNull();
   });
 
   test("teman tidak bisa memakai hak pembayar atau mengubah orang lain", async () => {
