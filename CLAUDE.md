@@ -24,6 +24,23 @@ Sumber kebutuhan produk: `docs/PRD.md`. Baca sebelum mengerjakan fitur.
 - Jalankan lint, test, dan build sebelum bilang selesai. Ketiganya harus lolos.
 - Jangan commit file `.env`.
 
+## Desain
+
+Contoh hidup ada di `/gaya`. Token ada di `src/app/globals.css` dan `src/lib/gerak.ts`; jangan tulis nilai mentah di komponen.
+
+- Konsep: netral dan tenang. Kuning berarti "belum beres", hanya untuk selisih yang belum diakui, dan hilang saat selisih beres.
+- Font: Bricolage Grotesque untuk nama produk, judul, dan nominal besar. Plus Jakarta Sans untuk sisanya. Nominal memakai `tabular-nums`.
+- Status selalu disertai teks. Teks di atas kuning memakai warna teks utama. Kontras minimal WCAG AA.
+- HP satu kolom, jarak sisi 20px, aksi utama menempel di bawah. Desktop: isi pesanan di kiri, ringkasan di kanan, maksimal 960px.
+- Pisahkan daftar dengan jarak dan garis tipis, bukan kartu. Tanpa bayangan, gradient, efek kaca, atau emoji sebagai ikon.
+- Satu tombol utama per layar, tinggi 52px, label kata kerja. Area sentuh minimal 44px.
+- Animasi 120-250ms, momen selisih beres dan semua lunas maksimal 600ms. Utamakan transform dan opacity, jangan menahan input, hormati `prefers-reduced-motion`, tanpa pantulan atau animasi berulang.
+
+## Struktur
+
+- `src/lib/hitungan.ts`: semua rumus uang. Komponen tidak boleh menghitung sendiri.
+- `src/lib/tagihan.ts`: data sementara dan perubahannya. `src/lib/simpanan.ts` menyimpannya di sessionStorage sampai ada database.
+
 ## Next.js
 
 Versi Next.js di proyek ini bisa berbeda dari yang kamu ketahui: API, konvensi, dan struktur file mungkin berubah. Sebelum menulis kode, baca panduan yang relevan di `node_modules/next/dist/docs/` dan perhatikan peringatan deprecation.

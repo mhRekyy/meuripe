@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { DURASI_ANGKA_MS } from "@/lib/gerak";
 import { formatRupiah } from "@/lib/rupiah";
-
-const DURASI_MS = 200; // sama dengan --durasi-angka
 
 /** Nominal yang bergerak singkat ke nilai baru. Bisa disela kapan saja. */
 export function AngkaRupiah({ nilai }: { nilai: number }) {
@@ -18,7 +17,7 @@ export function AngkaRupiah({ nilai }: { nilai: number }) {
     let bingkai = requestAnimationFrame(function langkah(waktu) {
       const maju = kurangiGerak
         ? 1
-        : Math.min(1, Math.max(0, (waktu - mulai) / DURASI_MS));
+        : Math.min(1, Math.max(0, (waktu - mulai) / DURASI_ANGKA_MS));
       terakhir.current = Math.round(
         awal + (nilai - awal) * (1 - (1 - maju) ** 3),
       );

@@ -2,6 +2,7 @@ const bentuk = {
   tambah: "M12 5v14M5 12h14",
   kurang: "M5 12h14",
   centang: "M5 12.5l4.5 4.5L19 7.5",
+  kembali: "M19 12H5M11 6l-6 6 6 6",
 };
 
 export function Ikon({ nama }: { nama: keyof typeof bentuk }) {
