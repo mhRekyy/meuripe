@@ -65,6 +65,7 @@ Contoh: Andi membayar Rp87.000 untuk empat orang.
 | Pengingat | Pembayar bisa mengirim pesan WhatsApp berisi nama dan nominal yang belum lunas, memakai saldo bersih kalau utangnya lintas tagihan |
 | Saldo tongkrongan | Utang bersih antara dua orang dari semua tagihan yang belum lunas terlihat beserta rinciannya, dan penerima uang bisa mengonfirmasi pelunasannya |
 | Saldo impas | Saldo Rp0 antara dua orang bisa ditutup sekaligus setelah keduanya setuju, dan rinciannya tetap tersimpan |
+| Halaman depan | Pengunjung baru paham gunanya dan bisa mencoba contoh interaktif tanpa membuat tagihan |
 | Tongkrongan terakhir | Beranda menawarkan "Buat tagihan di sini" untuk tongkrongan terakhir di browser itu |
 | Link kelola | Pembayar bisa menyimpan link rahasianya, mengaktifkannya di HP lain, dan mengganti link yang bocor |
 

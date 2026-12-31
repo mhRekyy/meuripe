@@ -19,6 +19,8 @@
   --text-isi--line-height: 1.5;
   --text-judul: 1.75rem;
   --text-judul--line-height: 1.15;
+  --text-tajuk: clamp(2rem, 7vw, 3.25rem);
+  --text-tajuk--line-height: 1.05;
   --text-nominal: 3.5rem;
   --text-nominal--line-height: 1;
 
@@ -28,6 +30,8 @@
   --spacing-sentuh: 2.75rem;
 
   --radius-tombol: 0.875rem;
+  /* Bingkai HP di halaman depan. */
+  --radius-hp: 2rem;
 
   --ease-keluar: cubic-bezier(0.23, 1, 0.32, 1);
 }
@@ -60,9 +64,12 @@ body {
   overflow-x: clip;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-teks);
-  outline-offset: 2px;
+/* Di layer base supaya outline-none di kolom input tetap menang. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-teks);
+    outline-offset: 2px;
+  }
 }
 
 @utility tekan {

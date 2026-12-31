@@ -41,6 +41,7 @@ Contoh hidup ada di `/gaya` (hanya saat `npm run dev`). Token ada di `src/app/gl
 ## Struktur
 
 - `src/lib/hitungan.ts`: semua rumus uang. Komponen tidak boleh menghitung sendiri.
+- `/`: halaman depan. Contoh interaktifnya di `src/components/beranda/` memakai komponen dan rumus aplikasi, tanpa menyentuh database.
 - `/t/<token>`: link teman. Browser yang membawa cookie kelola melihat layar pembayar, yang lain hanya melihat urusannya sendiri, tanpa selisih, total orang lain, atau kontrol pembayar.
 - `/kelola#<token>`: link kelola, satu per pembayar per tongkrongan. Membukanya tidak memberi akses sebelum "Aktifkan di browser ini" ditekan, lalu token masuk ke cookie httpOnly. Token ada setelah `#` supaya tidak sampai ke server, log, referrer, atau pratinjau. Hanya halaman ini yang JavaScript-nya boleh memegang token, di memori saja, dan menyalinnya hanya saat pengguna menekan "Salin link"; jangan pasang analytics di sini.
 - `/g/<token>`: link tongkrongan. Semua tagihan, saldo antar dua orang, dan tagihan berikutnya. Link teman tidak boleh membocorkannya.
