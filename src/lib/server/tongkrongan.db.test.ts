@@ -352,3 +352,25 @@ test("link kelola yang dimatikan migration tidak bisa diambil alih", async () =>
     tambahTagihan(c.umum, { nama: "Andi", total: 1_000, infoBayar: "" }),
   ).rejects.toThrow("tidak-boleh");
 });
+
+test("paling banyak 20 tagihan per tongkrongan dalam 24 jam", async () => {
+  const c = await contoh();
+  const baru = { nama: "Andi", total: 1_000, infoBayar: "" };
+  // Sudah ada dua dari contoh. Yang dikirim bersamaan juga tidak boleh lolos.
+  const hasil = await Promise.allSettled(
+    Array.from({ length: 21 }, () => tambahTagihan(c.aksesAndi, baru)),
+  );
+  const ditolak = hasil.filter((h) => h.status === "rejected");
+  expect(ditolak).toHaveLength(3);
+  for (const h of ditolak) expect(String(h.reason)).toContain("terlalu-banyak");
+
+  // Tagihan kemarin tidak dihitung, dan tongkrongan lain tidak ikut terblokir.
+  const { data } = await bacaTongkrongan(c.umum);
+  expect(data.tagihan).toHaveLength(20);
+  await database()
+    .from("tagihan")
+    .update({ dibuat: new Date(Date.now() - 25 * 3_600_000).toISOString() })
+    .eq("id", data.tagihan[0].id);
+  await tambahTagihan(c.aksesAndi, baru);
+  await contoh();
+});
