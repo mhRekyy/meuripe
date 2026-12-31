@@ -14,10 +14,10 @@ Pilih alamat tetap sebelum dipakai sungguhan. Akses pembayar tersimpan per alama
    ```bash
    npx supabase login
    npx supabase link
-   npx supabase db push --dry-run
+   npx supabase db push --remote --dry-run
    ```
 
-3. Pastikan nama proyeknya benar, lalu jalankan `npx supabase db push`.
+3. Pastikan nama proyeknya benar, lalu jalankan `npx supabase db push --remote`. Tanpa `--remote`, perintah ini mengarah ke database lokal.
 4. Di pengaturan Realtime, biarkan "Allow public access" menyala. Sinyalnya hanya berisi nomor versi.
 
 Paket gratis menjeda proyek yang sepi dan membatasi 200 sambungan bersamaan.
